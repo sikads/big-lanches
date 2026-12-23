@@ -158,17 +158,82 @@ $("#builder-form").addEventListener("submit",event=>{
  if(addToCart(customItem(builder.id,builder.plan,ingredients,builder.pressed,notes)))$("#builder-dialog").close();
 });
 const checkout=$("#checkout-form");
+function parseCash(value){
+ const clean=String(value||"").trim().replace(/^R\$\s*/,"");
+ if(!clean)return null;
+ // Aceita tanto vírgula quanto ponto como separador decimal, sem arredondar centavos.
+ if(!/^\d{1,5}([,.]\d{1,2})?$/.test(clean))return NaN;
+ const [whole,decimal=""]=clean.replace(",",".").split(".");
+ return Number(whole)*100+Number(decimal.padEnd(2,"0"));
+}
+function updateCash(){
+ const isCash=checkout.elements.namedItem("payment").value==="Dinheiro";
+ const isPix=checkout.elements.namedItem("payment").value==="Pix";
+ $("#cash-field").hidden=!isCash;
+ $("#cash-given").disabled=!isCash||submitting;
+ $("#checkout-payment-hint").textContent=isPix?"Após enviar, você receberá o QR Code Pix e terá 5 minutos para pagar.":isCash?"Informe se precisa de troco.":"O pedido será enviado diretamente à cozinha.";
+ if(!isCash)return;
+ const cents=parseCash($("#cash-given").value),total=getTotal()+(new FormData(checkout).get("mode")==="Entrega"?100:0);
+ $("#cash-change").textContent=cents===null?"Deixe vazio se for pagar o valor exato.":(!Number.isSafeInteger(cents)||cents<total||cents>1000000)?"Informe um valor igual ou maior que o total.":"Troco: "+money(cents-total);
+}
 function updateCheckoutTotal(){
  const isDelivery=new FormData(checkout).get("mode")==="Entrega";
  const fee=isDelivery?100:0;
  $("#delivery-fee-row").hidden=!isDelivery;
- $("#checkout-total").textContent=money(getTotal()+fee);
+ $("#checkout-total").textContent=money(getTotal()+fee);updateCash();
 }
 checkout.elements.namedItem("name").maxLength=100;checkout.elements.namedItem("address").maxLength=300;checkout.elements.namedItem("notes").maxLength=300;$("#builder-form").elements.namedItem("notes").maxLength=300;
 checkout.addEventListener("change",()=>{const delivery=new FormData(checkout).get("mode")==="Entrega";$("#address-field").hidden=!delivery;checkout.elements.namedItem("address").required=delivery;updateCheckoutTotal();});
 // Pedidos são registrados no servidor ANTES de oferecer o contato pelo WhatsApp.
+$("#cash-given").addEventListener("input",updateCash);
 const stateLabels={novo:"Aguardando confirmação",confirmado:"Pedido confirmado",preparando:"Em preparo",pronto:"Pronto",finalizado:"Finalizado",cancelado:"Cancelado"};
 let receipt=null,trackingTimer=null,submitting=false;
+let pixDeadline=0,pixTimer=null,pixState=null;
+function stopPixTimer(){clearInterval(pixTimer);pixTimer=null;}
+function expirePix(){
+ stopPixTimer();pixState="expired";
+ $("#pix-timer").textContent="00:00";
+ $("#pix-payment").hidden=true;$("#pix-code").value="";$("#pix-qr").removeAttribute("src");
+ $("#pix-message").textContent="O prazo de 5 minutos terminou. Não use o Pix antigo; se já pagou, fale com a loja para conferir o recebimento.";
+}
+function tickPix(){
+ if(pixState!=="pending")return;
+ const seconds=Math.max(0,Math.ceil((pixDeadline-performance.now())/1000));
+ $("#pix-timer").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+ if(seconds===0)expirePix();
+}
+function renderPix(order){
+ stopPixTimer();
+ const section=$("#pix-section"),block=$("#pix-payment"),clock=$("#pix-timer"),message=$("#pix-message"),pix=order.pix;
+ section.hidden=order.payment!=="Pix";
+ block.hidden=true;clock.hidden=true;pixState=null;$("#pix-code").value="";$("#pix-qr").removeAttribute("src");
+ if(section.hidden)return;
+ if(!pix){message.textContent="Atualizando dados de pagamento...";return;}
+ pixState=pix.state;
+ if(pix.state==="confirmed"){message.textContent="Pagamento confirmado pela loja.";return;}
+ if(pix.state==="closed"){message.textContent="Pedido encerrado. Consulte a loja antes de realizar qualquer pagamento.";return;}
+ if(pix.state==="unavailable"){message.textContent="QR Code indisponível para este pedido. Fale com a loja para combinar o Pix.";return;}
+ if(pix.state==="expired"){clock.hidden=false;expirePix();return;}
+ if(pix.state!=="pending"||!pix.code||!/^data:image\/png;base64,/.test(pix.qr||"")){message.textContent="Não foi possível carregar o Pix. Atualize o status.";return;}
+ // O relógio usa o tempo do servidor e avança com relógio monotônico.
+ const remaining=Math.max(0,new Date(pix.expires_at).getTime()-pix.server_time);
+ pixDeadline=performance.now()+remaining;
+ if(!remaining){clock.hidden=false;expirePix();return;}
+ block.hidden=false;clock.hidden=false;
+ $("#pix-qr").src=pix.qr;$("#pix-code").value=pix.code;
+ $("#pix-recipient").textContent=(pix.recipient?"Recebedor: "+pix.recipient+". ":"")+"Confira o nome do recebedor e o valor no aplicativo do banco antes de pagar.";
+ message.textContent="Escaneie o QR Code ou copie o código e cole no aplicativo do seu banco. A loja confirma o recebimento manualmente.";
+ tickPix();if(pixState==="pending")pixTimer=setInterval(tickPix,250);
+}
+$("#copy-pix").addEventListener("click",async()=>{
+ const field=$("#pix-code"),code=field.value;
+ if(pixState!=="pending"||!code)return;
+ try{
+  if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(code);
+  else {field.focus();field.select();if(!document.execCommand("copy"))throw Error();}
+  $("#pix-copy-status").textContent="Código copiado. Cole no aplicativo do banco.";
+ }catch{field.focus();field.select();$("#pix-copy-status").textContent="Selecione e copie o código manualmente.";}
+});
 const recentKey="big-lanches-last-order-v1";
 const attemptKey="big-lanches-attempt-v1";
 async function callOrders(op,payload){
@@ -179,6 +244,7 @@ async function callOrders(op,payload){
 }
 function updateReceipt(order){
  receipt=order;
+ renderPix(order);
  $("#receipt-number").textContent="Pedido #"+String(order.number).padStart(4,"0");
  $("#receipt-status").textContent=stateLabels[order.status]||"Aguardando confirmação";
  $("#receipt-subtotal").textContent=money(order.subtotal);
@@ -188,11 +254,11 @@ function updateReceipt(order){
  $("#receipt-message").textContent=order.status==="cancelado"?"O pedido foi cancelado pela loja. Fale com a Big Lanches se precisar de ajuda.":order.status==="finalizado"?"Seu pedido foi finalizado. Obrigado pela preferência!":order.status==="novo"?"A cozinha ainda precisa confirmar o pedido. Você pode acompanhar o andamento nesta página.":"O status é atualizado pela cozinha. O pagamento será combinado com a loja.";
  $("#receipt-whatsapp").href="https://wa.me/"+SHOP.whatsapp+"?text="+encodeURIComponent("Olá, Big Lanches! Já registrei o pedido #"+String(order.number).padStart(4,"0")+" pelo site. Gostaria de confirmar os detalhes.");
  $("#last-order").hidden=false;
- try{localStorage.setItem(recentKey,JSON.stringify(order));}catch{}
+ try{const {pix,...savedOrder}=order;localStorage.setItem(recentKey,JSON.stringify(savedOrder));}catch{}
 }
 async function trackOrder(){
  if(!receipt)return;
- try{const out=await callOrders("track",{id:receipt.id});updateReceipt(out.order);}
+ try{const id=receipt.id,out=await callOrders("track",{id});if(receipt?.id===id)updateReceipt(out.order);}
  catch{ $("#receipt-message").textContent="Não foi possível atualizar agora. O pedido registrado continua salvo; tente novamente."; }
 }
 function openReceipt(order){
@@ -201,9 +267,9 @@ function openReceipt(order){
  clearInterval(trackingTimer);
  trackingTimer=setInterval(()=>{if($("#receipt-dialog").open&&!["finalizado","cancelado"].includes(receipt?.status))trackOrder();},15000);
 }
-$("#receipt-dialog").addEventListener("close",()=>{clearInterval(trackingTimer);trackingTimer=null;});
+$("#receipt-dialog").addEventListener("close",()=>{clearInterval(trackingTimer);trackingTimer=null;stopPixTimer();});
 $("#refresh-status").addEventListener("click",trackOrder);
-$("#last-order").addEventListener("click",()=>{if(receipt){openReceipt(receipt);trackOrder();}});
+$("#last-order").addEventListener("click",()=>{if(receipt){openReceipt({...receipt,pix:null});trackOrder();}});
 try{const last=JSON.parse(localStorage.getItem(recentKey)||"null");if(last?.id&&last.number!=null){receipt=last;$("#last-order").hidden=false;}}catch{}
 async function requestId(payload){
  const data=new TextEncoder().encode(JSON.stringify(payload));
@@ -220,7 +286,10 @@ checkout.addEventListener("submit",async event=>{
  if(!data.get("name").trim()){checkout.elements.namedItem("name").focus();showToast("Informe seu nome.");return;}
  if(!/^\d{10,11}$/.test(phone)&&!/^55\d{10,11}$/.test(phone)){checkout.elements.namedItem("phone").focus();error.textContent="Informe um WhatsApp válido com DDD.";error.hidden=false;return;}
  if(data.get("mode")==="Entrega"&&!data.get("address").trim()){checkout.elements.namedItem("address").focus();showToast("Informe o endereço.");return;}
- const payload={name:data.get("name").trim(),phone,mode:data.get("mode"),address:data.get("address").trim(),payment:data.get("payment"),notes:data.get("notes").trim(),items:cart.map(i=>({productId:i.productId,builderId:i.builderId,plan:i.plan,ingredients:i.ingredients,pressed:i.pressed,notes:i.notes,quantity:i.quantity}))};
+ const cash=data.get("payment")==="Dinheiro"?parseCash(data.get("cash")):null;
+ const total=getTotal()+(data.get("mode")==="Entrega"?100:0);
+ if(cash!==null&&(!Number.isSafeInteger(cash)||cash<total||cash>1000000)){error.textContent="Informe um valor de troco igual ou maior que o total (até R$ 10.000,00).";error.hidden=false;$("#cash-given").focus();return;}
+ const payload={name:data.get("name").trim(),phone,mode:data.get("mode"),address:data.get("address").trim(),payment:data.get("payment"),cash_given:cash,notes:data.get("notes").trim(),items:cart.map(i=>({productId:i.productId,builderId:i.builderId,plan:i.plan,ingredients:i.ingredients,pressed:i.pressed,notes:i.notes,quantity:i.quantity}))};
  const button=$("#send-order");
  submitting=true;button.disabled=true;button.textContent="Enviando pedido...";
  // Não permite que os itens sejam modificados durante a gravação.
@@ -237,7 +306,7 @@ checkout.addEventListener("submit",async event=>{
   try{sessionStorage.removeItem(attemptKey);}catch{}
   cartDialog.close();openReceipt(result.order);
  }catch(e){error.textContent=(e.message||"Falha ao enviar.")+" Seu carrinho foi mantido. Tente novamente com os mesmos dados.";error.hidden=false;}
- finally{lockControls.forEach(el=>el.disabled=false);cartDialog.removeEventListener("cancel",stopCancel);button.disabled=false;button.innerHTML=icon("bag")+" Enviar pedido à cozinha";submitting=false;}
+ finally{lockControls.forEach(el=>el.disabled=false);cartDialog.removeEventListener("cancel",stopCancel);button.disabled=false;button.innerHTML=icon("bag")+" Enviar pedido à cozinha";submitting=false;updateCash();}
 });
 $("#search-input").addEventListener("input",event=>{query=event.target.value;if(query.trim()){category="all";$$("#category-tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.category==="all")));}renderProducts();});
 $$("[data-jump]").forEach(a=>a.addEventListener("click",()=>selectCategory(a.dataset.jump)));

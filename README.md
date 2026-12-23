@@ -7,7 +7,7 @@ O projeto mantém o cardápio e o design da Big Lanches, com 38 produtos e perso
 Extraia o ZIP e envie **o conteúdo da pasta big-lanches** ao GitHub. O arquivo vercel.json, package.json e as pastas public, api e lib devem ficar na raiz do repositório. Não envie .env.local nem credenciais.
 
 1. Importe o repositório na Vercel (https://vercel.com/new) ou atualize o projeto Big Lanches existente.
-2. Framework Preset: Other. O projeto usa Output Directory: public (já definido no vercel.json). Não precisa de Build Command especial nem instalar bibliotecas.
+2. Framework Preset: Other. O projeto usa Output Directory: public (já definido no vercel.json). Não precisa de Build Command especial. O npm instalará a dependência de geração de QR Code automaticamente (package.json e package-lock.json).
 3. Antes de publicar, configure as variáveis em **Settings → Environment Variables**, no ambiente Production (e Preview, se desejar testar os previews).
 
 | Nome | Valor |
@@ -19,6 +19,8 @@ Extraia o ZIP e envie **o conteúdo da pasta big-lanches** ao GitHub. O arquivo 
 | PRINT_AGENT_KEY | Opcional; gere outro valor distinto com openssl rand -hex 32 se quiser a impressão automática Linux |
 
 As chaves devem ficar **somente** nas variáveis de ambiente do servidor, nunca no HTML, JS público, GitHub ou mensagens. Não use a chave anon/publishable como chave secreta. As variáveis vazias impedem o funcionamento dos pedidos. Depois de salvar as variáveis, faça Deploy/Redeploy. Para finalidade comercial, utilize um plano da Vercel que permita esse uso.
+
+**Atualização Pix e vendas:** a migração `supabase/pix_upgrade.sql` já foi aplicada no Supabase original da Big Lanches. Caso use outro projeto, execute a migração antes de publicar. Não é necessário mudar as variáveis originais. O telefone recebedor foi confirmado pelo responsável; caso mude, configure `PIX_KEY` (telefone internacional, ex. +55...), `PIX_MERCHANT_NAME` e `PIX_MERCHANT_CITY` no servidor e faça redeploy. O Pix estático não comprova que o dinheiro entrou. Confira sempre o titular e valor no app bancário antes do primeiro uso. Não exponha credenciais.
 
 A página do cliente é a raiz do seu endereço (por exemplo, https://SEU-PROJETO.vercel.app). A página da cozinha é o MESMO endereço com /painel no final. Não precisa hospedar duas vezes.
 
@@ -36,7 +38,10 @@ O servidor valida produtos, preços, quantidade e adicionais. A taxa de entrega 
 - Confirme o pedido, inicie o preparo, marque como pronto e finalize. Se necessário, cancele.
 - O cliente acompanha o status pelo botão de acompanhamento (no rodapé, no mesmo navegador) ou imediatamente após o pedido. O WhatsApp é uma opção para falar com a loja sobre o pedido já registrado, sem precisar enviar outro pedido.
 - Histórico do painel: finalizados/cancelados dos últimos 7 dias (até 250 registros). Os pedidos continuam no banco; planeje política de retenção de dados pessoais.
-- O pagamento é somente uma preferência; não há cobrança automática de Pix/cartão.
+- Pix: o pedido é registrado primeiro e recebe QR Code e Pix Copia e Cola pelo valor total, incluindo entrega. Chave confirmada: telefone da loja +55 86 99574-2472, Victor Melo (Miguel Alves). O código é gerado pelo próprio servidor conforme BR Code; nenhum serviço externo de QR recebe dados. A loja verifica o extrato bancário e só então clica em **Confirmar Pix recebido**. Não há webhook nem validação automática de crédito. O campo QR some após 5 minutos; um QR Pix estático já copiado pode continuar sendo pago no banco. A loja deve tratar pagamentos tardios manualmente, e não cancelar pedidos automaticamente por expiração.
+- Dinheiro: o cliente pode informar o valor para troco, que é validado pelo servidor e mostrado no painel e na comanda.
+- Vendidos: o painel mostra quantidade e total dos pedidos finalizados no dia e nos últimos 7 dias (horário de Brasília), incluindo taxa de entrega. Não é um extrato bancário. Pedidos cancelados/ativos são excluídos. Pedidos finalizados antigos usam a última atualização como aproximação do horário de encerramento.
+- Cartão: apenas escolha de pagamento (não há captura do cartão).
 
 ## 4. Impressão manual
 
@@ -61,12 +66,14 @@ Mantenha o programa aberto. A impressão automática ocorre depois de **Confirma
 
 Use Node.js 22 ou superior. Para testar a integração real, copie .env.example para .env.local e preencha as variáveis (não envie esse arquivo ao GitHub). Execute:
 
+    npm ci
     npm run dev
 
 Abra http://localhost:3000. O painel fica em http://localhost:3000/painel. Abrir index.html diretamente não permite enviar pedidos, pois o checkout usa a API.
 
 Testes automatizados (sem tocar nos pedidos reais):
 
+    npm ci
     npm test
 
 O banco real foi validado com operações temporárias revertidas: taxa de entrega, retirada, reserva de comanda e controle de tentativas. O navegador também foi verificado com um banco simulado. A integração hospedada dependerá das variáveis da Vercel e ainda deve ser testada.

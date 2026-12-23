@@ -48,6 +48,9 @@ async function poll(){
  try{
   const data=await api('list');if(!signedIn)return;
   const fresh=Array.isArray(data.orders)?data.orders:[];
+  const sales=data.sales||{};
+  $('#sales-today-total').textContent=money(Number(sales.today_total||0));$('#sales-today-count').textContent=Number(sales.today_count||0)+(Number(sales.today_count||0)===1?' pedido':' pedidos');
+  $('#sales-week-total').textContent=money(Number(sales.week_total||0));$('#sales-week-count').textContent=Number(sales.week_count||0)+(Number(sales.week_count||0)===1?' pedido':' pedidos');
   if(seen){const newOrders=fresh.filter(o=>o.status==='novo'&&!seen.has(o.id));if(newOrders.length)beep();}
   seen=new Set(fresh.map(o=>o.id));orders=fresh;setError('');
   $('#connection').textContent='Conectado · Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'America/Sao_Paulo'});
@@ -84,12 +87,18 @@ function render(){
   left.append(el('h2','',number(o)),time);top.append(left,el('span','status '+o.status,labels[o.status]||o.status));
   const body=el('div','order-body'),customer=el('div','customer');
   customer.append(el('h3','',o.customer_name),el('p','',o.mode+(o.address?' · '+o.address:'')),el('p','','Pagamento: '+o.payment));
+  if(o.payment==='Dinheiro')customer.append(el('p','cash-status',o.cash_given!=null?'Troco para '+money(o.cash_given)+' · Devolver '+money(o.cash_given-(o.total??o.subtotal)):'Sem troco solicitado'));
+  if(o.payment==='Pix'){
+   customer.append(el('p',o.pix_paid_at?'pix-confirmed':'pix-pending',o.pix_paid_at?'Pix conferido e confirmado':'Pix aguardando conferência'));
+   if(o.pix_txid)customer.append(el('p','pix-reference','Ref. Pix: '+o.pix_txid));
+  }
   const contact=el('a','','WhatsApp do cliente · '+o.phone);contact.href='https://wa.me/55'+o.phone;contact.target='_blank';contact.rel='noopener noreferrer';customer.append(contact);
   const items=el('div','item-list');
   for(const i of o.items){const row=el('div','item'),detail=el('div');detail.append(el('strong','',i.quantity+'x '+i.name+(i.category?' · '+i.category:'')));if(i.ingredients)detail.append(el('p','item-detail',i.ingredients.join(', ')+(i.pressed?' · Prensado':'')));if(i.notes)detail.append(el('p','item-detail','Obs.: '+i.notes));row.append(detail,el('span','',money(i.line_total)));items.append(row);}
   body.append(customer,items);if(o.notes)body.append(el('p','order-note','Obs. do pedido: '+o.notes));
   const total=el('div','subtotal');total.append(el('span','','Total do pedido'),el('strong','',money(o.total??o.subtotal)));if(o.delivery_fee>0)body.append(el('p','print-status','Itens: '+money(o.subtotal)+' · Entrega: '+money(o.delivery_fee)));body.append(total,el('p','print-status',printLabels[o.print_state]||'Impressão'));
   const actions=el('div','order-actions');
+  if(o.payment==='Pix'&&!o.pix_paid_at&&o.status!=='cancelado')actions.append(action('Confirmar Pix recebido',()=>{if(window.confirm('Confirme somente após verificar o crédito de '+money(o.total??o.subtotal)+' na conta bancária. Já recebeu?'))mutate('confirm-pix',{id:o.id});},'pix-confirm-button'));
   for(const next of transitions[o.status]||[])actions.append(action(buttons[next],()=>setStatus(o,next),next==='cancelado'?'cancel':'primary'));
   actions.append(action('Imprimir comanda',()=>printTicket(o),'','print'));
   if(!['cancelado','finalizado'].includes(o.status)){
@@ -113,6 +122,8 @@ async function printTicket(o){
  area.append(el('h1','','BIG LANCHES'),el('h2','','COMANDA '+number(o)),el('p','',date(o)),el('div','ticket-rule'),el('p','','Cliente: '+o.customer_name),el('p','','Telefone: '+o.phone),el('p','',o.mode+(o.address?' — '+o.address:'')),el('div','ticket-rule'));
  for(const i of o.items){area.append(el('p','ticket-item',i.quantity+'x '+i.name+' ('+i.category+')\n'+(i.ingredients?i.ingredients.join(', ')+(i.pressed?' / Prensado':'')+'\n':'')+(i.notes?'Obs.: '+i.notes+'\n':'')+money(i.line_total)));}
  area.append(el('div','ticket-rule'),el('p','','SUBTOTAL: '+money(o.subtotal)));if(o.delivery_fee>0)area.append(el('p','','ENTREGA: '+money(o.delivery_fee)));area.append(el('p','','TOTAL: '+money(o.total??o.subtotal)),el('p','','Pagamento: '+o.payment));
+ if(o.payment==='Pix')area.append(el('p','',o.pix_paid_at?'PIX CONFIRMADO':'PIX A CONFERIR'));
+ if(o.payment==='Dinheiro')area.append(el('p','',o.cash_given!=null?'TROCO PARA: '+money(o.cash_given)+' · DEVOLVER: '+money(o.cash_given-(o.total??o.subtotal)):'SEM TROCO SOLICITADO'));
  if(o.notes)area.append(el('p','','OBS.: '+o.notes));
 
  window.print(); // A impressão do navegador não confirma a saída na impressora.

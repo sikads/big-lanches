@@ -3,11 +3,12 @@ const require=createRequire(import.meta.url);
 const {db,DBError}=require('../lib/db.js');
 const {validate,UUID,STAGES,NEXT,InputError}=require('../lib/validate.js');
 const auth=require('../lib/auth.js');
+const {orderPix,publicPix}=require('../lib/pix.js');
 
 const TABLE='big_lanches_orders';
-const PUBLIC_FIELDS='id,number,status,subtotal,delivery_fee,total,created_at';
-const PANEL_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,status,print_state,print_updated_at,created_at,updated_at';
-const PRINT_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,created_at,print_token';
+const PUBLIC_FIELDS='id,number,status,subtotal,delivery_fee,total,created_at,payment,pix_payload,pix_txid,pix_paid_at';
+const PANEL_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,status,print_state,print_updated_at,created_at,updated_at,pix_txid,pix_paid_at,cash_given,finalized_at';
+const PRINT_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,created_at,print_token,cash_given,pix_paid_at';
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra}});
 const fail=(message,status)=>json({error:message},status);
 function idOrThrow(id){if(typeof id!=='string'||!UUID.test(id))throw new InputError('Identificador inválido.');return id;}
@@ -26,7 +27,7 @@ async function existingOrder(requestId){
   const rows=await db(TABLE+'?request_id=eq.'+requestId+'&select='+PUBLIC_FIELDS+',request_hash&limit=1');
   return rows?.[0];
 }
-function publicOrder(o){return {id:o.id,number:o.number,status:o.status,subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total,created_at:o.created_at};}
+async function publicOrder(o){return {id:o.id,number:o.number,status:o.status,subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total,created_at:o.created_at,payment:o.payment,pix:await publicPix(o)};}
 function safePrint(o){return Object.fromEntries(PRINT_FIELDS.split(',').map(key=>[key,o[key]]));}
 async function changedOrder(id,expected,patch){
   const rows=await db(TABLE+'?id=eq.'+id+expected+'&select='+PANEL_FIELDS,{method:'PATCH',body:patch,prefer:'return=representation'});
@@ -44,17 +45,17 @@ async function handle(req){
    const old=await existingOrder(order.request_id);
    if(old){
     if(old.request_hash!==order.request_hash)return fail('O pedido já foi registrado com outros dados. Confira a confirmação.',409);
-    return json({order:publicOrder(old)});
+    return json({order:await publicOrder(old)});
    }
    await limit(req,'order',6,300);
    try {
-    const rows=await db(TABLE+'?select='+PUBLIC_FIELDS,{method:'POST',body:order,prefer:'return=representation'});
+    const rows=await db(TABLE+'?select='+PUBLIC_FIELDS,{method:'POST',body:{...order,...orderPix(order)},prefer:'return=representation'});
     if(!rows?.length)throw Error('Pedido sem retorno');
-    return json({order:publicOrder(rows[0])},201);
+    return json({order:await publicOrder(rows[0])},201);
    }catch(e){
     if(e instanceof DBError&&e.dbCode==='23505'){
       const previous=await existingOrder(order.request_id);
-      if(previous?.request_hash===order.request_hash)return json({order:publicOrder(previous)});
+      if(previous?.request_hash===order.request_hash)return json({order:await publicOrder(previous)});
       return fail('O identificador do pedido já foi usado.',409);
     }
     throw e;
@@ -64,7 +65,7 @@ async function handle(req){
    const id=idOrThrow((await parse(req)).id);
    await limit(req,'track',120,300);
    const rows=await db(TABLE+'?id=eq.'+id+'&select='+PUBLIC_FIELDS+'&limit=1');
-   return rows?.length?json({order:publicOrder(rows[0])}):fail('Pedido não encontrado.',404);
+   return rows?.length?json({order:await publicOrder(rows[0])}):fail('Pedido não encontrado.',404);
   }
   if(op==='login'&&req.method==='POST'){
    const {password}=await parse(req);
@@ -93,16 +94,28 @@ async function handle(req){
   if(op==='list'&&req.method==='GET'){
    // Pedidos ativos nunca são escondidos pelo filtro de data. Histórico limitado aos últimos 7 dias.
    const cutoff=new Date(Date.now()-7*86400000).toISOString();
-   const [active,history]=await Promise.all([
+   const [active,history,sales]=await Promise.all([
     db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(novo,confirmado,preparando,pronto)&order=created_at.asc&limit=1000'),
-    db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(finalizado,cancelado)&created_at=gte.'+encodeURIComponent(cutoff)+'&order=created_at.desc&limit=250')
+    db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(finalizado,cancelado)&updated_at=gte.'+encodeURIComponent(cutoff)+'&order=updated_at.desc&limit=250'),
+    db('rpc/big_lanches_sales_summary',{method:'POST',body:{}})
    ]);
-   return json({orders:[...(active||[]),...(history||[])]});
+   return json({orders:[...(active||[]),...(history||[])],sales:sales?.[0]||{today_count:0,today_total:0,week_count:0,week_total:0}});
+  }
+  if(op==='confirm-pix'&&req.method==='POST'){
+   const {id}=await parse(req);idOrThrow(id);
+   const order=await changedOrder(id,'&payment=eq.Pix&pix_paid_at=is.null&status=neq.cancelado',{pix_paid_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+   return json({order});
   }
   if(op==='status'&&req.method==='POST'){
    const {id,from,to}=await parse(req);idOrThrow(id);
    if(!STAGES.includes(from)||!NEXT[from].includes(to))return fail('Mudança de status inválida.',400);
-   const order=await changedOrder(id,'&status=eq.'+from,{status:to,updated_at:new Date().toISOString()});
+   const now=new Date().toISOString();
+   // Um Pix não conferido não deve ser tratado automaticamente como venda paga.
+   if(to==='finalizado'){
+    const rows=await db(TABLE+'?id=eq.'+id+'&select=payment,pix_paid_at,status&limit=1');
+    if(rows?.[0]?.payment==='Pix'&&!rows[0].pix_paid_at)return fail('Confirme o recebimento do Pix no banco antes de finalizar.',409);
+   }
+   const order=await changedOrder(id,'&status=eq.'+from,{status:to,updated_at:now,...(to==='finalizado'?{finalized_at:now}:{})});
    return json({order});
   }
   if(op==='print-state'&&req.method==='POST'){

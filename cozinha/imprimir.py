@@ -71,6 +71,12 @@ def ticket(o):
     if o.get("delivery_fee",0): add("ENTREGA: "+brl(o["delivery_fee"]))
     add("TOTAL: "+brl(o.get("total",o["subtotal"])))
     add("Pagamento: "+o["payment"])
+    if o["payment"]=="Pix": add("PIX CONFIRMADO" if o.get("pix_paid_at") else "PIX A CONFERIR")
+    if o["payment"]=="Dinheiro":
+        if o.get("cash_given") is not None:
+            add("TROCO PARA: "+brl(o["cash_given"]))
+            add("DEVOLVER: "+brl(o["cash_given"]-o.get("total",o["subtotal"])))
+        else: add("SEM TROCO SOLICITADO")
     if o.get("notes"): add("OBS.: "+o["notes"])
     return "\n".join(lines)+"\n\n\n"
 
