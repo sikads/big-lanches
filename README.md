@@ -93,3 +93,20 @@ O banco real foi validado com operações temporárias revertidas: taxa de entre
 ## Informações da loja
 
 Big Lanches — R. Pacajús, Angelim, Miguel Alves - PI, CEP 64130-000. Abertura informada: 19h. WhatsApp (86) 99574-2472. Instagram @biglanches.malves. As imagens ilustrativas e os preços vieram do projeto original e dos materiais enviados.
+
+## Meus pedidos (versão 2.2)
+
+O cliente acessa **Meus pedidos** pelo cabeçalho do site, inclusive no celular.
+O histórico mostra os últimos 50 pedidos registrados nesse navegador, com número,
+data/hora, itens, valor, modalidade, forma de pagamento e situação atual.
+É possível filtrar os pedidos em andamento e encerrados, abrir os detalhes e
+acompanhar o Pix (quando disponível). A tela atualiza pedidos ativos a cada 15 segundos
+enquanto estiver aberta. O último pedido de versões anteriores é migrado, se estiver salvo.
+
+O histórico guarda apenas resumos e IDs aleatórios no armazenamento local. O endpoint
+`POST /api/orders?op=history` aceita até 50 IDs válidos, possui limite de requisições
+e só retorna os respectivos resumos, sem nome, telefone, endereço, observações,
+dados administrativos ou códigos de Pix. Não é possível recuperar pedidos usando apenas
+o número exibido ao cliente. Não é necessário login, mas os pedidos não são sincronizados
+entre aparelhos; apagar o armazenamento do navegador elimina o histórico local
+(sem apagar os pedidos na loja). Nenhuma migração adicional é necessária para esta versão.

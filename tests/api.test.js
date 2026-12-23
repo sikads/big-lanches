@@ -44,6 +44,14 @@ test('API: pedido, idempotência, painel protegido, status e impressão',async()
  assert.equal(data.orders.find(o=>o.id===cashOrder.id).cash_given,5000);
  a=await req('status',{id:cashOrder.id,from:'novo',to:'cancelado'},admin);assert.equal(a.status,200);
  a=await req('list',undefined,admin);assert.equal((await a.json()).sales.today_total,3100);
+ // O histórico só retorna IDs solicitados e não inclui dados pessoais nem códigos de pagamento.
+ a=await req('history',{ids:[order.id,order.id,randomUUID()]});assert.equal(a.status,200);
+ const history=(await a.json()).orders;assert.equal(history.length,1);assert.equal(history[0].id,order.id);assert.equal(history[0].status,'finalizado');assert.equal(history[0].pix_confirmed,true);assert.equal(history[0].items[0].quantity,2);
+ for(const privateField of ['customer_name','phone','address','notes','request_hash','pix_payload','pix','pix_txid','cash_given'])assert.equal(history[0][privateField],undefined);
+ assert.deepEqual(Object.keys(history[0].items[0]).sort(),['name','quantity']);
+ a=await req('history',{ids:[order.id,cashOrder.id]});assert.equal((await a.json()).orders.length,2);
+ a=await req('history',{ids:[randomUUID()]});assert.deepEqual((await a.json()).orders,[]);
+ for(const ids of [[],['1'],['x)&select=*'],Array(51).fill(order.id),order.id]){a=await req('history',{ids});assert.equal(a.status,400);}
  a=await req('logout',{},admin);assert.match(a.headers.get('set-cookie'),/Max-Age=0/);
  }finally{global.fetch=saved;}
 });

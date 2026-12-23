@@ -236,6 +236,105 @@ $("#copy-pix").addEventListener("click",async()=>{
 });
 const recentKey="big-lanches-last-order-v1";
 const attemptKey="big-lanches-attempt-v1";
+const historyKey="big-lanches-order-history-v1",historyLimit=50;
+const historyUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isClosedOrder=order=>["finalizado","cancelado"].includes(order.status);
+let orderHistory=[],historyFilter="all",historyTimer=null,historyLoading=false,historyStorageFailed=false,historyUnavailable=new Set();
+function historySummary(order){
+ if(!order||typeof order.id!=="string"||!historyUUID.test(order.id)||!Number.isSafeInteger(order.number))return null;
+ // Armazena apenas resumo e identificador privado; nunca guarda dados pessoais ou QR/Pix.
+ return {id:order.id,number:order.number,status:order.status,subtotal:order.subtotal,delivery_fee:order.delivery_fee,total:order.total,created_at:order.created_at,payment:order.payment,mode:order.mode,pix_confirmed:order.pix_confirmed===true,items:Array.isArray(order.items)?order.items.filter(i=>i&&typeof i.name==="string"&&Number.isInteger(i.quantity)).map(i=>({name:i.name,quantity:i.quantity})):[]};
+}
+function sortHistory(orders){return orders.sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0)||b.number-a.number).slice(0,historyLimit);}
+function syncHistory(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(historyKey)||"[]");
+  if(Array.isArray(stored)){
+   const merged=new Map(orderHistory.map(o=>[o.id,o]));
+   for(const raw of stored){const order=historySummary(raw);if(order)merged.set(order.id,order);}
+   orderHistory=sortHistory([...merged.values()]);
+  }
+ }catch{historyStorageFailed=true;}
+}
+function saveHistory(){
+ try{localStorage.setItem(historyKey,JSON.stringify(orderHistory));historyStorageFailed=false;}catch{historyStorageFailed=true;}
+}
+function rememberOrders(orders){
+ syncHistory();
+ const merged=new Map(orderHistory.map(o=>[o.id,o]));
+ for(const raw of orders){const order=historySummary(raw);if(order)merged.set(order.id,order);}
+ orderHistory=sortHistory([...merged.values()]);saveHistory();
+}
+function rememberOrder(order){rememberOrders([order]);}
+function formatOrderDate(value){
+ const d=new Date(value);if(!Number.isFinite(d.getTime()))return "Data indisponível";
+ return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(d);
+}
+function itemText(items){return items.map(i=>i.quantity+" × "+i.name).join(" · ");}
+function orderHistoryCard(order){
+ const card=create("article","history-card"),top=create("div","history-card-top"),ident=create("div");
+ const date=create("time","",formatOrderDate(order.created_at));if(Number.isFinite(Date.parse(order.created_at)))date.dateTime=order.created_at;
+ ident.append(create("h3","","Pedido #"+String(order.number).padStart(4,"0")),date);
+ const status=create("span","history-status",historyUnavailable.has(order.id)?"Não localizado":(stateLabels[order.status]||"Status indisponível"));
+ status.dataset.state=historyUnavailable.has(order.id)?"unknown":order.status;top.append(ident,status);card.append(top);
+ if(order.items.length){
+  const short=order.items.slice(0,4),more=order.items.length-short.length;
+  card.append(create("p","history-items",itemText(short)+(more?" · +"+more+" "+(more===1?"item":"itens"):"")));
+ }
+ const paymentLabel=order.payment==="Pix"?(order.pix_confirmed?"Pix confirmado":"Pix aguardando conferência"):order.payment;
+ card.append(create("p","history-payment",[order.mode,paymentLabel].filter(Boolean).join(" · ")));
+ const bottom=create("div","history-card-bottom"),total=order.total??order.subtotal,detail=create("button","history-detail","Ver detalhes");
+ detail.type="button";detail.setAttribute("aria-label","Ver detalhes do pedido "+order.number);detail.innerHTML+=" "+icon("chevron");
+ detail.addEventListener("click",()=>{ $("#orders-dialog").close();openReceipt({...order,pix:null});trackOrder(); });
+ bottom.append(create("strong","",Number.isFinite(total)?money(total):"—"),detail);card.append(bottom);
+ return card;
+}
+function renderHistory(){
+ const list=$("#orders-list"),visible=orderHistory.filter(o=>historyFilter==="all"||(historyFilter==="ended"?isClosedOrder(o):!isClosedOrder(o)));
+ list.replaceChildren();
+ if(visible.length){visible.forEach(o=>list.append(orderHistoryCard(o)));return;}
+ const empty=create("div","orders-empty");empty.innerHTML=icon("receipt");
+ empty.append(create("h3","",orderHistory.length?"Nenhum pedido neste filtro":"Nenhum pedido ainda"),create("p","",orderHistory.length?"Escolha outro filtro para consultar seus pedidos.":"Quando finalizar uma compra, seu pedido aparecerá aqui."));
+ if(!orderHistory.length){const btn=create("button","button button-red","Ver cardápio");btn.type="button";btn.addEventListener("click",()=>{$("#orders-dialog").close();$("#cardapio").scrollIntoView({behavior:"smooth"});});empty.append(btn);}
+ list.append(empty);
+}
+function historyNote(message){$("#orders-sync").textContent=message+(historyStorageFailed?" O navegador não permitiu salvar o histórico; ele ficará disponível apenas nesta sessão.":"");}
+async function refreshHistory(){
+ if(historyLoading)return;syncHistory();
+ const ids=orderHistory.map(o=>o.id);
+ if(!ids.length){historyNote("");renderHistory();return;}
+ historyLoading=true;$("#refresh-orders").disabled=true;historyNote("Atualizando pedidos...");
+ try{
+  const out=await callOrders("history",{ids});
+  if(!Array.isArray(out.orders))throw Error();
+  const returned=out.orders.filter(o=>ids.includes(o.id));
+  const oldUnavailable=[...historyUnavailable].join(",");
+  historyUnavailable=new Set(ids.filter(id=>!returned.some(o=>o.id===id)));
+  const before=JSON.stringify(orderHistory);
+  rememberOrders(returned);
+  // Mantém o foco se uma atualização periódica não alterou as informações.
+  if(before!==JSON.stringify(orderHistory)||oldUnavailable!==[...historyUnavailable].join(",")||!$("#orders-list").children.length)renderHistory();
+  historyNote(historyUnavailable.size?"Alguns pedidos não foram localizados. Consulte a loja.":"Status atualizado agora.");
+ }catch{historyNote("Não foi possível atualizar. Exibindo os últimos dados salvos.");}
+ finally{historyLoading=false;$("#refresh-orders").disabled=false;}
+}
+function openHistory(){
+ if($("#receipt-dialog").open)$("#receipt-dialog").close();
+ syncHistory();historyFilter="all";historyUnavailable.clear();
+ $$("[data-orders-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ordersFilter==="all")));
+ renderHistory();historyNote("");openDialog($("#orders-dialog"));refreshHistory();
+ clearInterval(historyTimer);historyTimer=setInterval(()=>{if($("#orders-dialog").open&&orderHistory.some(o=>!isClosedOrder(o)))refreshHistory();},15000);
+}
+$$("[data-open-orders]").forEach(b=>b.addEventListener("click",openHistory));
+$$("[data-orders-filter]").forEach(b=>b.addEventListener("click",()=>{
+ historyFilter=b.dataset.ordersFilter;$$("[data-orders-filter]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn===b)));renderHistory();
+}));
+$("#refresh-orders").addEventListener("click",refreshHistory);
+$("#orders-dialog").addEventListener("close",()=>{if($("#orders-dialog").open)return;clearInterval(historyTimer);historyTimer=null;});
+window.addEventListener("storage",e=>{if(e.key===historyKey&&$("#orders-dialog").open){syncHistory();renderHistory();refreshHistory();}});
+syncHistory();
+try{const last=JSON.parse(localStorage.getItem(recentKey)||"null");if(last?.id&&!orderHistory.some(o=>o.id===last.id))rememberOrder(last);if(!historyStorageFailed&&orderHistory.some(o=>o.id===last?.id))localStorage.removeItem(recentKey);}catch{}
+
 async function callOrders(op,payload){
  const res=await fetch("/api/orders?op="+op,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(22000)});
  const out=await res.json().catch(()=>({}));
@@ -253,13 +352,17 @@ function updateReceipt(order){
  $("#receipt-total").textContent=money(order.total??order.subtotal);
  $("#receipt-message").textContent=order.status==="cancelado"?"O pedido foi cancelado pela loja. Fale com a Big Lanches se precisar de ajuda.":order.status==="finalizado"?"Seu pedido foi finalizado. Obrigado pela preferência!":order.status==="novo"?"A cozinha ainda precisa confirmar o pedido. Você pode acompanhar o andamento nesta página.":"O status é atualizado pela cozinha. O pagamento será combinado com a loja.";
  $("#receipt-whatsapp").href="https://wa.me/"+SHOP.whatsapp+"?text="+encodeURIComponent("Olá, Big Lanches! Já registrei o pedido #"+String(order.number).padStart(4,"0")+" pelo site. Gostaria de confirmar os detalhes.");
- $("#last-order").hidden=false;
- try{const {pix,...savedOrder}=order;localStorage.setItem(recentKey,JSON.stringify(savedOrder));}catch{}
+ const itemList=$("#receipt-items");itemList.replaceChildren();
+ const items=Array.isArray(order.items)?order.items:[];
+ itemList.hidden=!items.length;
+ items.forEach(i=>itemList.append(create("p","",i.quantity+" × "+i.name)));
+ rememberOrder(order);
 }
 async function trackOrder(){
- if(!receipt)return;
- try{const id=receipt.id,out=await callOrders("track",{id});if(receipt?.id===id)updateReceipt(out.order);}
- catch{ $("#receipt-message").textContent="Não foi possível atualizar agora. O pedido registrado continua salvo; tente novamente."; }
+ if(!receipt||!$("#receipt-dialog").open)return;
+ const id=receipt.id;
+ try{const out=await callOrders("track",{id});if(receipt?.id===id&&$("#receipt-dialog").open)updateReceipt(out.order);}
+ catch{ if(receipt?.id===id&&$("#receipt-dialog").open)$("#receipt-message").textContent="Não foi possível atualizar agora. O pedido registrado continua salvo; tente novamente."; }
 }
 function openReceipt(order){
  updateReceipt(order);
@@ -267,10 +370,8 @@ function openReceipt(order){
  clearInterval(trackingTimer);
  trackingTimer=setInterval(()=>{if($("#receipt-dialog").open&&!["finalizado","cancelado"].includes(receipt?.status))trackOrder();},15000);
 }
-$("#receipt-dialog").addEventListener("close",()=>{clearInterval(trackingTimer);trackingTimer=null;stopPixTimer();});
+$("#receipt-dialog").addEventListener("close",()=>{if($("#receipt-dialog").open)return;clearInterval(trackingTimer);trackingTimer=null;stopPixTimer();});
 $("#refresh-status").addEventListener("click",trackOrder);
-$("#last-order").addEventListener("click",()=>{if(receipt){openReceipt({...receipt,pix:null});trackOrder();}});
-try{const last=JSON.parse(localStorage.getItem(recentKey)||"null");if(last?.id&&last.number!=null){receipt=last;$("#last-order").hidden=false;}}catch{}
 async function requestId(payload){
  const data=new TextEncoder().encode(JSON.stringify(payload));
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),b=>b.toString(16).padStart(2,"0")).join("");

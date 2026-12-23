@@ -6,7 +6,8 @@ const auth=require('../lib/auth.js');
 const {orderPix,publicPix}=require('../lib/pix.js');
 
 const TABLE='big_lanches_orders';
-const PUBLIC_FIELDS='id,number,status,subtotal,delivery_fee,total,created_at,payment,pix_payload,pix_txid,pix_paid_at';
+const SUMMARY_FIELDS='id,number,status,subtotal,delivery_fee,total,created_at,payment,mode,items,pix_paid_at';
+const PUBLIC_FIELDS=SUMMARY_FIELDS+',pix_payload,pix_txid';
 const PANEL_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,status,print_state,print_updated_at,created_at,updated_at,pix_txid,pix_paid_at,cash_given,finalized_at';
 const PRINT_FIELDS='id,number,customer_name,phone,mode,address,payment,notes,items,subtotal,delivery_fee,total,created_at,print_token,cash_given,pix_paid_at';
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra}});
@@ -27,7 +28,12 @@ async function existingOrder(requestId){
   const rows=await db(TABLE+'?request_id=eq.'+requestId+'&select='+PUBLIC_FIELDS+',request_hash&limit=1');
   return rows?.[0];
 }
-async function publicOrder(o){return {id:o.id,number:o.number,status:o.status,subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total,created_at:o.created_at,payment:o.payment,pix:await publicPix(o)};}
+// O UUID aleatório funciona como identificador privado de acompanhamento.
+ // Não devolve nome, telefone, endereço, observações ou credenciais da cozinha.
+function orderSummary(o){
+ return {id:o.id,number:o.number,status:o.status,subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total,created_at:o.created_at,payment:o.payment,mode:o.mode,pix_confirmed:Boolean(o.pix_paid_at),items:(Array.isArray(o.items)?o.items:[]).map(i=>({name:i.name,quantity:i.quantity}))};
+}
+async function publicOrder(o){return {...orderSummary(o),pix:await publicPix(o)};}
 function safePrint(o){return Object.fromEntries(PRINT_FIELDS.split(',').map(key=>[key,o[key]]));}
 async function changedOrder(id,expected,patch){
   const rows=await db(TABLE+'?id=eq.'+id+expected+'&select='+PANEL_FIELDS,{method:'PATCH',body:patch,prefer:'return=representation'});
@@ -66,6 +72,14 @@ async function handle(req){
    await limit(req,'track',120,300);
    const rows=await db(TABLE+'?id=eq.'+id+'&select='+PUBLIC_FIELDS+'&limit=1');
    return rows?.length?json({order:await publicOrder(rows[0])}):fail('Pedido não encontrado.',404);
+  }
+  if(op==='history'&&req.method==='POST'){
+   const {ids}=await parse(req);
+   if(!Array.isArray(ids)||ids.length<1||ids.length>50)throw new InputError('Lista de pedidos inválida.');
+   const unique=[...new Set(ids.map(idOrThrow))];
+   await limit(req,'history',90,300);
+   const rows=await db(TABLE+'?id=in.('+unique.join(',')+')&select='+SUMMARY_FIELDS+'&limit=50');
+   return json({orders:(rows||[]).map(orderSummary)});
   }
   if(op==='login'&&req.method==='POST'){
    const {password}=await parse(req);
