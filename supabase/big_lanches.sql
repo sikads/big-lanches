@@ -105,3 +105,5 @@ revoke all on function public.big_lanches_sales_summary() from public,anon,authe
 grant execute on function public.big_lanches_sales_summary() to service_role;
 
 -- Para bancos existentes, aplique também supabase/entrega_upgrade.sql.
+
+-- Para a versão 2.5, execute também supabase/security_pix_upgrade.sql.

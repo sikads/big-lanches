@@ -3,24 +3,27 @@ const {createMock}=require('./mock-db');
 test('API: pedido, idempotência, painel protegido, status e impressão',async()=>{
  process.env.SUPABASE_SERVICE_ROLE_KEY='sb_secret_mock_testing_only';
  process.env.SUPABASE_URL='https://test.supabase.co';
- process.env.ADMIN_PASSWORD='test-password-only-2026';
+ const password='test-password-only-2026';
+ process.env.ADMIN_PASSWORD_HASH=await require('../lib/auth').hashPassword(password);
  process.env.SESSION_SECRET='mock-session-secret-abcdefghijklmnopqrstuvwxyz';
  process.env.PRINT_AGENT_KEY='mock-print-agent-secret-abcdefghijklmnopqrstuvwxyz';
- const saved=global.fetch;global.fetch=createMock().fetchMock;
+ const saved=global.fetch;const mock=createMock();global.fetch=mock.fetchMock;
  try{
  const {handle}=await import('../api/orders.mjs');
  const req=(op,body,headers={})=>handle(new Request('https://big-lanches.test/api/orders?op='+op,{method:body===undefined?'GET':'POST',headers:body===undefined?headers:{'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)}));
  const payload={request_id:randomUUID(),name:'Cliente teste',phone:'86999999999',mode:'Entrega',address:'Rua de teste, 10',payment:'Pix',items:[{productId:'big-0',quantity:2,price:10}]};
  let a=await req('submit',payload);assert.equal(a.status,201);const order=(await a.json()).order;
- assert.equal(order.subtotal,3000);assert.equal(order.delivery_fee,100);assert.equal(order.total,3100);assert.equal(order.number,1);assert.equal(order.status,'novo');assert.equal(order.pix.state,'pending');assert.match(order.pix.qr,/^data:image\/png;base64,/);assert.ok(order.pix.code.includes('540531.00'));assert.equal(new Date(order.pix.expires_at).getTime()-new Date(order.created_at).getTime(),300000);
+ assert.equal(order.subtotal,3000);assert.equal(order.delivery_fee,100);assert.equal(order.total,3100);assert.equal(order.number,1);assert.equal(order.status,'novo');assert.equal(order.pix.state,'pending');assert.match(order.pix.qr,/^data:image\/png;base64,/);assert.ok(order.pix.code.includes('540531.00'));assert.ok(Math.abs(new Date(order.pix.expires_at).getTime()-new Date(order.created_at).getTime()-300000)<1000);
  a=await req('submit',payload);assert.equal((await a.json()).order.id,order.id);
  a=await req('submit',{...payload,name:'Outro cliente'});assert.equal(a.status,409);
  a=await req('list');assert.equal(a.status,401);a=await req('confirm-pix',{id:order.id});assert.equal(a.status,401);
  a=await req('login',{password:'incorreta'});assert.equal(a.status,401);
- a=await req('login',{password:process.env.ADMIN_PASSWORD});assert.equal(a.status,200);
+ a=await req('login',{password:password});assert.equal(a.status,200);
  const cookie=a.headers.get('set-cookie').split(';')[0],admin={cookie};
  a=await req('list',undefined,admin);assert.equal((await a.json()).orders.length,1);
  a=await req('status',{id:order.id,from:'novo',to:'finalizado'},admin);assert.equal(a.status,400);
+ a=await req('status',{id:order.id,from:'novo',to:'confirmado'},admin);assert.equal(a.status,409);
+ a=await req('confirm-pix',{id:order.id},admin);assert.equal(a.status,200);assert.ok((await a.json()).order.pix_paid_at);
  a=await req('status',{id:order.id,from:'novo',to:'confirmado'},admin);assert.equal(a.status,200);
  a=await req('status',{id:order.id,from:'novo',to:'confirmado'},admin);assert.equal(a.status,409);
  a=await req('track',{id:order.id});const tracked=(await a.json()).order;assert.equal(tracked.status,'confirmado');assert.equal(tracked.customer_name,undefined);
@@ -39,8 +42,6 @@ test('API: pedido, idempotência, painel protegido, status e impressão',async()
  a=await req('track',{id:order.id});assert.equal((await a.json()).order.status,'em_entrega');
  a=await req('history',{ids:[order.id]});assert.equal((await a.json()).orders[0].status,'em_entrega');
  a=await req('list',undefined,admin);let deliveryList=await a.json();assert.equal(deliveryList.orders[0].status,'em_entrega');assert.equal(deliveryList.sales.today_count,0);
- a=await req('status',{id:order.id,from:'em_entrega',to:'finalizado'},admin);assert.equal(a.status,409);
- a=await req('confirm-pix',{id:order.id},admin);assert.equal(a.status,200);assert.ok((await a.json()).order.pix_paid_at);
  a=await req('track',{id:order.id});const paid=(await a.json()).order;assert.equal(paid.pix.state,'confirmed');assert.equal(paid.pix.code,undefined);assert.equal(paid.pix.qr,undefined);assert.equal(paid.pix_confirmed,true);
  a=await req('status',{id:order.id,from:'em_entrega',to:'finalizado'},admin);assert.equal(a.status,200);
  const cashPayload={...payload,request_id:randomUUID(),payment:'Dinheiro',cash_given:5000};
@@ -63,6 +64,13 @@ test('API: pedido, idempotência, painel protegido, status e impressão',async()
  for(const [from,to] of [['novo','confirmado'],['confirmado','pronto']]){a=await req('status',{id:pickup.id,from,to},admin);assert.equal(a.status,200);}
  a=await req('status',{id:pickup.id,from:'pronto',to:'em_entrega'},admin);assert.equal(a.status,409);
  a=await req('status',{id:pickup.id,from:'pronto',to:'finalizado'},admin);assert.equal(a.status,200);
+ // Expiração é aplicada no servidor e não depende do navegador.
+ a=await req('submit',{...payload,request_id:randomUUID()});assert.equal(a.status,201);
+ const expiredId=(await a.json()).order.id;mock.orders.find(o=>o.id===expiredId).pix_expires_at=new Date(Date.now()-1000).toISOString();
+ a=await req('track',{id:expiredId});const expired=(await a.json()).order;assert.equal(expired.status,'cancelado');assert.equal(expired.pix_expired,true);assert.equal(expired.pix.state,'expired');assert.equal(expired.pix.code,undefined);
+ a=await req('confirm-pix',{id:expiredId},admin);assert.equal(a.status,409);
+ a=await req('history',{ids:[expiredId]});assert.equal((await a.json()).orders[0].pix_expired,true);
  a=await req('logout',{},admin);assert.match(a.headers.get('set-cookie'),/Max-Age=0/);
+ a=await req('session',undefined,admin);assert.equal(a.status,401);
  }finally{global.fetch=saved;}
 });

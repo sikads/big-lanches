@@ -126,12 +126,12 @@ function render(){
  for(const o of results){
   const card=el('article','order-card');card.dataset.status=o.status;
   const top=el('div','order-top'),left=el('div'),time=el('time','',date(o));time.dateTime=o.created_at;
-  left.append(el('h2','',number(o)),time);if(o.status==='finalizado')left.append(el('p','completion-date','Finalizado em '+date({created_at:o.finalized_at||o.updated_at||o.created_at})));top.append(left,el('span','status '+o.status,o.status==='finalizado'&&o.mode==='Entrega'?'Entregue':(labels[o.status]||o.status)));
+  left.append(el('h2','',number(o)),time);if(o.status==='finalizado')left.append(el('p','completion-date','Finalizado em '+date({created_at:o.finalized_at||o.updated_at||o.created_at})));top.append(left,el('span','status '+o.status,o.pix_expired_at?'Expirado':o.status==='finalizado'&&o.mode==='Entrega'?'Entregue':(labels[o.status]||o.status)));
   const body=el('div','order-body'),customer=el('div','customer');
   customer.append(el('h3','',o.customer_name),el('p','',o.mode+(o.address?' · '+o.address:'')),el('p','','Pagamento: '+o.payment));
   if(o.payment==='Dinheiro')customer.append(el('p','cash-status',o.cash_given!=null?'Troco para '+money(o.cash_given)+' · Devolver '+money(o.cash_given-(o.total??o.subtotal)):'Sem troco solicitado'));
   if(o.payment==='Pix'){
-   customer.append(el('p',o.pix_paid_at?'pix-confirmed':'pix-pending',o.pix_paid_at?'Pagamento confirmado pela loja':'Pix aguardando conferência'));
+   customer.append(el('p',o.pix_paid_at?'pix-confirmed':'pix-pending',o.pix_paid_at?'Pagamento confirmado pela loja':o.pix_expired_at?'Pix expirado — confira pagamentos tardios':'Pix aguardando conferência'));
    if(o.pix_txid)customer.append(el('p','pix-reference','Ref. Pix: '+o.pix_txid));
   }
   const contact=el('a','','WhatsApp do cliente · '+o.phone);contact.href='https://wa.me/55'+o.phone;contact.target='_blank';contact.rel='noopener noreferrer';customer.append(contact);
@@ -142,12 +142,13 @@ function render(){
   const actions=el('div','order-actions');
   if(o.payment==='Pix'&&!o.pix_paid_at&&o.status!=='cancelado')actions.append(action('Confirmar Pix recebido',()=>{if(window.confirm('Confirme somente após verificar o crédito de '+money(o.total??o.subtotal)+' na conta bancária. Já recebeu?'))mutate('confirm-pix',{id:o.id});},'pix-confirm-button'));
   for(const next of transitions[o.status]||[]){
+   if(o.payment==='Pix'&&!o.pix_paid_at&&next!=='cancelado')continue;
    if(next==='em_entrega'&&o.mode!=='Entrega')continue;
    if(next==='finalizado'&&o.status==='pronto'&&o.mode==='Entrega')continue;
    const label=buttons[next];
    actions.append(action(label,()=>setStatus(o,next),next==='cancelado'?'cancel':'primary'));
   }
-  actions.append(action('Imprimir comanda',()=>printTicket(o),'','print'));
+  if(!o.pix_expired_at&&(o.payment!=='Pix'||o.pix_paid_at))actions.append(action('Imprimir comanda',()=>printTicket(o),'','print'));
   if(!['cancelado','finalizado'].includes(o.status)){
    if(o.print_state!=='printed')actions.append(action('Marcar impressa',()=>printState(o,'printed')));
    if(o.print_state!=='pending')actions.append(action('Reenviar à fila',()=>printState(o,'pending')));

@@ -14,13 +14,13 @@ Extraia o ZIP e envie **o conteúdo da pasta big-lanches** ao GitHub. O arquivo 
 | --- | --- |
 | SUPABASE_URL | https://wiojtpdsrxtjzspqyewg.supabase.co |
 | SUPABASE_SERVICE_ROLE_KEY | Chave secreta do Supabase: Settings → API Keys → Secret key (sb_secret_...) ou chave legada service_role |
-| ADMIN_PASSWORD | Uma senha exclusiva com pelo menos 12 caracteres |
+| ADMIN_PASSWORD_HASH | Hash gerado interativamente por `npm run hash-password` (Scrypt com salt); nunca a senha original |
 | SESSION_SECRET | Valor aleatório com 32 caracteres ou mais. Gere no terminal com openssl rand -hex 32 |
 | PRINT_AGENT_KEY | Opcional; gere outro valor distinto com openssl rand -hex 32 se quiser a impressão automática Linux |
 
 As chaves devem ficar **somente** nas variáveis de ambiente do servidor, nunca no HTML, JS público, GitHub ou mensagens. Não use a chave anon/publishable como chave secreta. As variáveis vazias impedem o funcionamento dos pedidos. Depois de salvar as variáveis, faça Deploy/Redeploy. Para finalidade comercial, utilize um plano da Vercel que permita esse uso.
 
-**Atualização Pix e vendas:** a migração `supabase/pix_upgrade.sql` já foi aplicada no Supabase original da Big Lanches. Caso use outro projeto, execute a migração antes de publicar. Não é necessário mudar as variáveis originais. O telefone recebedor foi confirmado pelo responsável; caso mude, configure `PIX_KEY` (telefone internacional, ex. +55...), `PIX_MERCHANT_NAME` e `PIX_MERCHANT_CITY` no servidor e faça redeploy. O Pix estático não comprova que o dinheiro entrou. Confira sempre o titular e valor no app bancário antes do primeiro uso. Não exponha credenciais.
+**Atualização Pix e vendas:** a migração `supabase/pix_upgrade.sql` já foi aplicada no Supabase original da Big Lanches. Caso use outro projeto, execute a migração antes de publicar. Na versão 2.5, atualize a autenticação conforme a seção Segurança abaixo. O telefone recebedor foi confirmado pelo responsável; caso mude, configure `PIX_KEY` (telefone internacional, ex. +55...), `PIX_MERCHANT_NAME` e `PIX_MERCHANT_CITY` no servidor e faça redeploy. O Pix estático não comprova que o dinheiro entrou. Confira sempre o titular e valor no app bancário antes do primeiro uso. Não exponha credenciais.
 
 A página do cliente é a raiz do seu endereço (por exemplo, https://SEU-PROJETO.vercel.app). A página da cozinha é o MESMO endereço com /painel no final. Não precisa hospedar duas vezes.
 
@@ -38,7 +38,7 @@ O servidor valida produtos, preços, quantidade e adicionais. A taxa de entrega 
 - Confirme o pedido, inicie o preparo, marque como pronto e finalize. Se necessário, cancele.
 - O cliente acompanha o status pelo botão de acompanhamento (no rodapé, no mesmo navegador) ou imediatamente após o pedido. O WhatsApp é uma opção para falar com a loja sobre o pedido já registrado, sem precisar enviar outro pedido.
 - Histórico do painel: finalizados/cancelados dos últimos 7 dias (até 250 registros). Os pedidos continuam no banco; planeje política de retenção de dados pessoais.
-- Pix: o pedido é registrado primeiro e recebe QR Code e Pix Copia e Cola pelo valor total, incluindo entrega. Chave confirmada: telefone da loja +55 86 99574-2472, Victor Melo (Miguel Alves). O código é gerado pelo próprio servidor conforme BR Code; nenhum serviço externo de QR recebe dados. A loja verifica o extrato bancário e só então clica em **Confirmar Pix recebido**. Não há webhook nem validação automática de crédito. O campo QR some após 5 minutos; um QR Pix estático já copiado pode continuar sendo pago no banco. A loja deve tratar pagamentos tardios manualmente, e não cancelar pedidos automaticamente por expiração.
+- Pix: o pedido é registrado primeiro e recebe QR Code e Pix Copia e Cola pelo valor total, incluindo entrega. Chave confirmada: telefone da loja +55 86 99574-2472, Victor Melo (Miguel Alves). O código é gerado pelo próprio servidor conforme BR Code; nenhum serviço externo de QR recebe dados. A loja verifica o extrato bancário e só então clica em **Confirmar Pix recebido**. Não há webhook nem validação automática de crédito. Nos novos pedidos Pix, o prazo é de cinco minutos. Sem confirmação pela loja dentro desse prazo, o pedido expira no servidor e vai para Histórico → Cancelados como Expirado. O QR estático já copiado ainda poderá ser aceito pelo banco: confira pagamentos tardios manualmente. Pedidos de outros meios não têm cronômetro. Pedidos Pix antigos não são expirados retroativamente.
 - Dinheiro: o cliente pode informar o valor para troco, que é validado pelo servidor e mostrado no painel e na comanda.
 - Vendidos: o painel mostra quantidade e total dos pedidos finalizados no dia e nos últimos 7 dias (horário de Brasília), incluindo taxa de entrega. Não é um extrato bancário. Pedidos cancelados/ativos são excluídos. Pedidos finalizados antigos usam a última atualização como aproximação do horário de encerramento.
 - Cartão: apenas escolha de pagamento (não há captura do cartão).
@@ -153,3 +153,20 @@ O histórico tem um botão de largura completa no cabeçalho fixo em telas de at
 760 px, com o texto “Meus pedidos” e ícone de comanda. A opção também aparece no
 menu mobile e continua acessível no rodapé. A sacola permanece independente.
 Sem alterações no banco de dados.
+
+
+## 2.5.0 — segurança do painel e vencimento Pix no servidor
+
+**Antes de enviar o código ao GitHub**, aplique `supabase/security_pix_upgrade.sql` no Supabase (uma vez; preserva os dados). Depois, no terminal Linux dentro do projeto, execute:
+
+```bash
+npm run hash-password
+```
+
+Digite uma senha exclusiva de 12 ou mais caracteres duas vezes. Ela não aparece no terminal nem é gravada. Copie somente a linha iniciada por `scrypt-v1:`. Na Vercel → projeto Big Lanches → Settings → Environment Variables, crie `ADMIN_PASSWORD_HASH` como Sensitive, para Production. Preserve `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e a chave de impressão opcional. Só após salvar o hash, publique esta versão com os arquivos do ZIP na raiz do repositório. Teste o login; remova a variável antiga `ADMIN_PASSWORD` depois da troca e não reutilize senhas. Se o painel abrir em uma versão antiga, promova o último deploy correspondente ao novo commit, não redeploye o commit anterior.
+
+O limite de login é 5 tentativas a cada 15 minutos por IP. Limites de abuso nos pedidos, acompanhamento, histórico, impressão e administração são persistidos no Supabase e não afetam o cronômetro do pagamento. A sessão administrativa é assinada, expira em 8 horas, usa cookie HttpOnly, Secure e SameSite Strict e é revogada no servidor ao sair. Trocar o hash ou SESSION_SECRET invalida as sessões. HTML do painel contém só a tela de login e a estrutura; todos os dados e ações de administração exigem sessão válida. Chaves e senhas permanecem no servidor; não há arquivo .env real na distribuição. Em produção o servidor exige HTTPS, não entrega mensagens internas nem logs de debug e usa CSP/HSTS.
+
+Ao completar 5 minutos de um novo pedido Pix não confirmado, o servidor bloqueia a confirmação tardia e qualquer avanço pelo painel; o pedido aparece como Expirado no histórico. A expiração é sincronizada na consulta e o banco bloqueia atualizações concorrentes após o prazo. O Pix estático não é cancelado no sistema bancário; se um pagamento chegar tarde, a equipe deve verificar o extrato e combinar atendimento ou devolução. O cliente não precisa criar uma conta.
+
+Teste local: `npm ci`, `npm test`, `npm audit --omit=dev`. Nunca compartilhe .env, senhas ou chaves. Ative 2FA no GitHub, Vercel e Supabase. 
