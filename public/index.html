@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8b211c">
+<meta name="description" content="Big Lanches em Miguel Alves, Piauí. Pastéis, hot dogs, porções, sucos e bebidas. Monte seu lanche, envie seu pedido à cozinha e acompanhe o andamento.">
+<title>Big Lanches | Cardápio e pedidos</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/BarlowCondensed_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="menu.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#cardapio">Pular para o cardápio</a>
+<svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l2 14H4L6 7Z"/><path d="M9 9V5a3 3 0 0 1 6 0v4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+<symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-9 9 9 9 0 0 1-4-.9L3 21l1.4-5a9 9 0 1 1 16.6-4.5Z"/><path d="M8 11h8m-8 4h5"/></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+</svg>
+<header class="header">
+<div class="header-inner">
+<a class="wordmark" href="#inicio" aria-label="Big Lanches, início"><span>BIG<span class="dot">.</span></span><small>LANCHES</small></a>
+<nav class="desktop-nav" aria-label="Navegação principal"><a href="#inicio">Início</a><a href="#cardapio">Cardápio</a><a href="#monte">Monte seu lanche</a><a href="#contato">Contato</a></nav>
+<div class="header-actions"><button class="cart-trigger" type="button" data-open-cart><svg><use href="#i-bag"/></svg><span class="cart-label">Meu pedido</span><span class="cart-count" data-cart-count>0</span></button><button type="button" class="mobile-toggle icon-button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav"><svg><use href="#i-menu"/></svg></button></div>
+</div>
+<nav id="mobile-nav" class="mobile-nav" aria-label="Menu mobile" hidden><a href="#inicio">Início</a><a href="#cardapio">Cardápio</a><a href="#monte">Monte seu lanche</a><a href="#contato">Contato</a></nav>
+</header>
+<main id="inicio">
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-copy"><p class="eyebrow"><span></span> BIG LANCHES</p><h1 id="hero-title">BATEU A<br>FOME?<br><em>VEM DE BIG.</em></h1><p>Pastéis crocantes, hot dogs caprichados e combinações do seu jeito. Escolha seus favoritos e faça seu pedido.</p><a class="button button-gold" href="#cardapio">Ver cardápio completo <svg><use href="#i-plus"/></svg></a><div class="hero-meta"><span>Pastéis a partir de <strong>R$ 10,00</strong></span><span>Pedidos pelo site</span><span>Abertura às 19h</span></div></div>
+<div class="hero-photo" role="img" aria-label="Pastéis dourados e hot dog recheado"><div class="hero-photo-label">IMAGEM ILUSTRATIVA</div></div>
+</section>
+<section class="quick-menu" aria-label="Categorias do cardápio"><a href="#cardapio" data-jump="pasteis">Pastéis<span>R$ 10</span></a><a href="#cardapio" data-jump="big">Pastéis Big<span>R$ 15</span></a><a href="#cardapio" data-jump="especiais">Especiais<span>R$ 20</span></a><a href="#cardapio" data-jump="hotdog">Hot dogs<span>A partir de R$ 10</span></a><a href="#cardapio" data-jump="bebidas">Bebidas<span>A partir de R$ 6</span></a></section>
+<section class="menu-section section" id="cardapio">
+<div class="section-heading reveal"><div><p class="eyebrow dark"><span></span> CARDÁPIO</p><h2>O que vai hoje?</h2></div><p>Escolha os sabores, adicione ao pedido e envie seu pedido diretamente à Big.</p></div>
+<div class="menu-toolbar"><div class="tabs" id="category-tabs" role="group" aria-label="Filtrar categoria"></div><label class="search"><svg><use href="#i-search"/></svg><input type="search" id="search-input" placeholder="Buscar no cardápio" aria-label="Buscar no cardápio"></label></div>
+<div class="menu-layout">
+<aside class="menu-feature" id="menu-feature"><div class="menu-feature-image" id="feature-image"></div><div class="feature-copy"><p class="eyebrow" id="feature-label">PASTÉIS</p><h3 id="feature-title">Crocância que dá gosto.</h3><p id="feature-description">Escolha entre os sabores clássicos, doces e especiais.</p><span id="feature-price">A partir de R$ 10,00</span></div></aside>
+<div><div class="menu-result" id="menu-result" aria-live="polite"></div><div id="product-list" class="product-list"></div></div>
+</div>
+</section>
+<section class="builder-section" id="monte">
+<div class="builder-intro reveal"><p class="eyebrow"><span></span> DO SEU JEITO</p><h2>SEU LANCHE.<br><em>SUAS ESCOLHAS.</em></h2><p>Escolha o tamanho, combine os ingredientes que mais gosta e monte um pastel ou pão do seu jeito.</p></div>
+<div class="builder-grid">
+<article class="builder-card reveal"><div class="food-image pastel-photo" role="img" aria-label="Pastéis dourados"></div><div class="builder-content"><div><h3>Monte seu pastel</h3><p>4 ou 6 adicionais</p></div><span class="builder-price">A partir de <strong>R$ 15</strong></span><button class="button button-gold" type="button" data-builder="pastel">Montar pastel <svg><use href="#i-plus"/></svg></button></div></article>
+<article class="builder-card reveal"><div class="food-image bread-photo" role="img" aria-label="Pão recheado com molhos e batata palha"></div><div class="builder-content"><div><h3>Monte seu pão</h3><p>2, 4 ou 6 adicionais</p></div><span class="builder-price">A partir de <strong>R$ 11</strong></span><button class="button button-gold" type="button" data-builder="pao">Montar pão <svg><use href="#i-plus"/></svg></button></div></article>
+</div>
+</section>
+<section class="contact-section section" id="contato"><div class="reveal"><p class="eyebrow dark"><span></span> FALE COM A BIG</p><h2>Seu próximo lanche<br>está por aqui.</h2></div><div class="contact-links reveal"><a href="https://wa.me/5586995742472" target="_blank" rel="noopener noreferrer"><svg><use href="#i-chat"/></svg><div><strong>WhatsApp</strong><span>(86) 99574-2472</span></div></a><a href="https://www.instagram.com/biglanches.malves/" target="_blank" rel="noopener noreferrer"><svg><use href="#i-instagram"/></svg><div><strong>Instagram</strong><span>@biglanches.malves</span></div></a><a href="https://www.google.com/maps/dir/?api=1&amp;destination=R493%2BMM%20Miguel%20Alves%2C%20Piau%C3%AD%2C%20Brasil" target="_blank" rel="noopener noreferrer" class="location-link"><svg><use href="#i-map-pin"/></svg><div><strong>Como chegar</strong><span>R. Pacajús - Angelim, Miguel Alves - PI<br>CEP 64130-000</span><span class="route-label">Ver rotas no Google Maps</span></div></a><div class="contact-info"><svg><use href="#i-clock"/></svg><div><strong>Horário de abertura</strong><span>19h · Consulte os dias e o horário de fechamento pelo WhatsApp.</span></div></div></div></section>
+</main>
+<footer><div class="footer-inner"><a class="wordmark" href="#inicio" aria-label="Big Lanches, início"><span>BIG<span class="dot">.</span></span><small>LANCHES</small></a><p>© <span id="year"></span> Big Lanches. Todos os direitos reservados.</p><div class="footer-nav"><a href="#inicio">Voltar ao início</a><button type="button" id="last-order" hidden>Acompanhar pedido</button><a href="/painel">Painel da loja</a></div></div></footer>
+<button type="button" class="mobile-cart-bar" data-open-cart hidden><svg><use href="#i-bag"/></svg><span>Ver meu pedido <span data-cart-count>0</span></span><strong data-cart-total>R$ 0,00</strong></button>
+<dialog id="cart-dialog" class="drawer" aria-labelledby="cart-title"><div class="dialog-header"><div><p class="eyebrow dark">SEU PEDIDO</p><h2 id="cart-title">Sacola</h2></div><button class="icon-button" type="button" data-close="cart-dialog" aria-label="Fechar sacola"><svg><use href="#i-close"/></svg></button></div><div class="drawer-scroll"><div id="cart-items"></div><form id="checkout-form" hidden><h3>Dados do pedido</h3><label>Seu nome<input name="name" autocomplete="name" required placeholder="Como podemos chamar você?"></label><label>WhatsApp com DDD<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="(86) 99999-9999"></label><fieldset><legend>Como deseja receber?</legend><label class="radio-option"><input type="radio" name="mode" value="Retirada" checked> Retirada</label><label class="radio-option"><input type="radio" name="mode" value="Entrega"> Entrega (+ R$ 1,00)</label></fieldset><label id="address-field" hidden>Endereço de entrega<textarea name="address" placeholder="Rua, número, bairro e referência" rows="2"></textarea></label><label>Forma de pagamento<select name="payment" required><option value="">Selecione</option><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Confirmar com a loja</option></select></label><label>Observações (opcional)<textarea name="notes" rows="2" placeholder="Ex.: tirar cebola"></textarea></label></form></div><div class="drawer-bottom" id="cart-summary" hidden><div class="total-line"><span>Subtotal</span><strong data-cart-total>R$ 0,00</strong></div><div class="total-line delivery-line" id="delivery-fee-row" hidden><span>Taxa de entrega</span><strong>R$ 1,00</strong></div><div class="total-line final-total"><span>Total do pedido</span><strong id="checkout-total">R$ 0,00</strong></div><p>O pedido será enviado diretamente à cozinha. O pagamento será combinado com a loja.</p><p id="checkout-error" role="alert" class="checkout-error" hidden></p><button id="send-order" class="button button-red" type="submit" form="checkout-form"><svg><use href="#i-bag"/></svg> Enviar pedido à cozinha</button></div></dialog>
+<dialog id="builder-dialog" class="builder-dialog" aria-labelledby="builder-title"><div class="dialog-header"><div><p class="eyebrow dark">PERSONALIZE</p><h2 id="builder-title">Monte seu lanche</h2></div><button class="icon-button" type="button" data-close="builder-dialog" aria-label="Fechar personalização"><svg><use href="#i-close"/></svg></button></div><form id="builder-form" class="builder-form"><div class="builder-scroll"><fieldset><legend>1. Escolha a quantidade de adicionais</legend><div id="builder-plans" class="plan-options"></div></fieldset><fieldset><legend>2. Escolha os ingredientes <span id="ingredient-count"></span></legend><p class="hint" id="builder-hint"></p><div class="ingredients" id="ingredients"></div></fieldset><label id="pressed-field" class="pressed-option" hidden><input type="checkbox" name="pressed"> Prensado <strong>+ R$ 2,00</strong></label><label>Observações (opcional)<textarea name="notes" rows="2" placeholder="Algo que a cozinha precisa saber?"></textarea></label></div><div class="builder-bottom"><div><span>Total</span><strong id="builder-total"></strong></div><button class="button button-red" type="submit">Adicionar ao pedido <svg><use href="#i-plus"/></svg></button></div></form></dialog>
+<dialog id="receipt-dialog" class="receipt-dialog" aria-labelledby="receipt-title"><div class="dialog-header"><div><p class="eyebrow dark">BIG LANCHES</p><h2 id="receipt-title">Pedido recebido</h2></div><button class="icon-button" type="button" data-close="receipt-dialog" aria-label="Fechar confirmação"><svg><use href="#i-close"/></svg></button></div><div class="receipt-content"><div class="receipt-icon"><svg><use href="#i-check"/></svg></div><p>Seu pedido foi registrado.</p><h3 id="receipt-number"></h3><div class="receipt-status"><span>Status</span><strong id="receipt-status" aria-live="polite">Aguardando confirmação</strong></div><div class="receipt-status"><span>Subtotal dos itens</span><strong id="receipt-subtotal"></strong></div><div class="receipt-status" id="receipt-fee-row" hidden><span>Taxa de entrega</span><strong id="receipt-fee"></strong></div><div class="receipt-status"><span>Total do pedido</span><strong id="receipt-total"></strong></div><p class="hint" id="receipt-message">A cozinha ainda precisa confirmar o pedido. Você pode acompanhar o andamento nesta página.</p><button type="button" id="refresh-status" class="button receipt-refresh">Atualizar status</button><a id="receipt-whatsapp" class="button button-red" target="_blank" rel="noopener noreferrer">Falar com a loja no WhatsApp</a><button type="button" class="button receipt-back" data-close="receipt-dialog">Voltar ao cardápio</button></div></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

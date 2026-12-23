@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#8b211c">
+<title>Big Lanches | Painel de pedidos</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/painel.css"><script defer src="/painel.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10 20h4"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l2 14H4L6 7Z"/><path d="M9 9V5a3 3 0 0 1 6 0v4"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/></symbol>
+</svg>
+<header class="top"><a class="brand" href="/" aria-label="Big Lanches — site"><span>BIG<span class="dot">.</span></span><small>LANCHES</small></a><div class="top-name">Painel de pedidos</div><nav><a href="/" target="_blank" rel="noopener">Abrir cardápio</a><button id="logout" hidden><svg><use href="#i-exit"/></svg> Sair</button></nav></header>
+<main>
+<section id="login-section" class="login-section">
+<div class="login-art"><p class="kicker">BIG LANCHES</p><h1>CONTROLE<br>DA COZINHA<span>.</span></h1><p>Receba os pedidos do cardápio e organize o andamento de cada comanda.</p></div>
+<div class="login-box"><svg class="lock-icon"><use href="#i-lock"/></svg><h2>Acesso da equipe</h2><p>Entre com a senha exclusiva do painel.</p><form id="login-form"><label for="password">Senha</label><input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Digite a senha do painel"><div id="login-error" role="alert" hidden></div><button class="primary" id="login-button" type="submit">Entrar no painel</button></form></div>
+</section>
+<section id="dashboard" hidden>
+<div class="heading"><div><p class="kicker">OPERAÇÃO / BIG LANCHES</p><h1>Pedidos</h1><p id="connection" role="status">Conectando ao sistema...</p></div><div class="actions"><button id="sound"><svg><use href="#i-bell"/></svg> Ativar som</button><button id="refresh"><svg><use href="#i-refresh"/></svg> Atualizar</button></div></div>
+<div class="metrics"><div><span>Novos</span><strong id="metric-new">0</strong></div><div><span>Em preparo</span><strong id="metric-prep">0</strong></div><div><span>Prontos</span><strong id="metric-ready">0</strong></div><div><span>Total dos ativos</span><strong id="metric-total">R$ 0,00</strong></div></div>
+<div class="toolbar"><div class="filters" id="filters" aria-label="Filtrar pedidos"><button data-filter="active" aria-pressed="true">Em andamento</button><button data-filter="novo" aria-pressed="false">Novos</button><button data-filter="preparando" aria-pressed="false">Preparando</button><button data-filter="pronto" aria-pressed="false">Prontos</button><button data-filter="history" aria-pressed="false">Histórico</button></div><label class="search"><input id="search" type="search" placeholder="Buscar número ou cliente" aria-label="Buscar número ou cliente"></label></div>
+<div class="message" id="panel-error" role="alert" hidden></div>
+<div id="order-list" class="order-list" aria-live="polite"></div>
+</section>
+</main>
+<section id="print-area" aria-hidden="true"></section>
+</body>
+</html>
