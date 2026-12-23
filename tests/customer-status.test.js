@@ -55,3 +55,11 @@ test('Rótulos do cliente diferenciam entrega em trânsito de retirada e conclus
   assert.equal(ctx.customerStatus({status:'finalizado',mode:'Entrega'}),'Entregue');
   assert.equal(ctx.customerStatus({status:'finalizado',mode:'Retirada'}),'Finalizado');
 });
+
+test('Histórico do cliente separa finalizados, cancelados e ativos',()=>{
+ const start=source.indexOf('function matchesHistoryFilter('),end=source.indexOf('function renderHistory()',start);
+ const ctx=vm.createContext({isClosedOrder:o=>['finalizado','cancelado'].includes(o.status)});
+ vm.runInContext(source.slice(start,end),ctx);
+ const orders=['novo','preparando','em_entrega','finalizado','cancelado'].map(status=>({status}));
+ for(const [filter,expected] of [['all',5],['active',3],['finalized',1],['canceled',1]])assert.equal(orders.filter(o=>ctx.matchesHistoryFilter(o,filter)).length,expected);
+});

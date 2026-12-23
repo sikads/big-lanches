@@ -6,3 +6,38 @@
 .sales-summary{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:0;margin:24px 0;border:1px solid var(--line);background:var(--paper,#fffaf0)}.sales-intro,.sales-metric{padding:20px 23px;min-width:0}.sales-intro h2{font-size:2.5rem;line-height:1;margin:5px 0}.sales-intro>p:last-child{color:var(--brown);font-size:.82rem;margin-top:8px;line-height:1.4}.sales-metric{border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:5px}.sales-metric span,.sales-metric small{color:var(--brown);font-size:.81rem}.sales-metric strong{color:var(--red);font-size:clamp(1.45rem,3vw,2.5rem);font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}.pix-reference{font-size:.75rem;overflow-wrap:anywhere}.pix-confirmed{color:#285e3c!important;font-weight:700}.pix-pending{color:#8b5014!important;font-weight:700}.cash-status{font-weight:700!important}.order-actions .pix-confirm-button{color:#285e3c;border:1px solid #285e3c;background:#f1f6ec}.order-actions .pix-confirm-button:hover{background:#e2ecdf}@media(max-width:730px){.sales-summary{grid-template-columns:1fr 1fr}.sales-intro{grid-column:1/-1;border-bottom:1px solid var(--line);padding:16px}.sales-metric{padding:14px 12px}.sales-metric:nth-child(2){border-left:0}.sales-metric strong{font-size:1.45rem}}
 
 .metrics{grid-template-columns:repeat(5,minmax(0,1fr))}.order-card[data-status=em_entrega]{border-top-color:#527264}.status.em_entrega{background:#dce9e2;color:#365b4e}@media(max-width:730px){.metrics{grid-template-columns:1fr 1fr}.metrics>div:last-child{grid-column:1/-1}}
+
+/* Áreas independentes: operação, histórico e faturamento. */
+.panel-nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 22px}
+.panel-nav button{min-height:46px;min-width:110px;padding:10px 24px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--brown);font-size:.96rem;font-weight:700}
+.panel-nav button[aria-pressed=true]{color:var(--red);border-bottom-color:var(--red);background:#efdfcc}
+.panel-nav button:hover{color:var(--red)}
+.panel-notice{margin:0 0 16px;padding:11px 14px;border-left:3px solid #467551;background:#e6efe3;color:#285e3c;font-size:.88rem;font-weight:700}
+.list-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px}
+.list-heading h2{font-family:"Barlow Condensed",sans-serif;font-size:2rem;line-height:1.05}
+.list-heading p{font-size:.78rem;color:var(--brown);text-align:right}
+.completion-date{font-size:.74rem;color:var(--brown);margin-top:5px}
+.sales-summary{margin-top:0}
+.sales-ledger{background:var(--paper);border:1px solid var(--line)}
+.sales-table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem;font-variant-numeric:tabular-nums}
+.sales-table th{color:var(--brown);font-size:.77rem;font-weight:700;padding:12px 18px;border-bottom:1px solid var(--line)}
+.sales-table td{padding:14px 18px;border-bottom:1px solid var(--line)}
+.sales-table tr:last-child td{border-bottom:0}
+.sales-table th:last-child,.sales-table td:last-child{text-align:right}
+.sales-table td:first-child{font-weight:700;color:var(--red)}
+.sales-table td:last-child{font-weight:700}
+.sales-empty{padding:24px;color:var(--brown)}
+.sales-footnote{font-size:.78rem;color:var(--brown);line-height:1.5;margin:12px 0}
+@media(max-width:730px){
+ .panel-nav{gap:0;margin-bottom:16px}
+ .panel-nav button{min-width:0;flex:1;padding:10px 7px;font-size:.88rem}
+ .list-heading{align-items:flex-start}
+ .list-heading h2{font-size:1.75rem}
+ .list-heading p{font-size:.73rem;max-width:45%}
+ .sales-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+ .sales-table,.sales-table tbody,.sales-table tr{display:block;width:100%}
+ .sales-table tr{padding:11px 14px;border-bottom:1px solid var(--line)}
+ .sales-table tr:last-child{border-bottom:0}
+ .sales-table td{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;border:0;text-align:right}
+ .sales-table td::before{content:attr(data-label);font-weight:400;color:var(--brown);font-size:.76rem;text-align:left}
+}

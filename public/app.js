@@ -290,8 +290,11 @@ function orderHistoryCard(order){
  bottom.append(create("strong","",Number.isFinite(total)?money(total):"—"),detail);card.append(bottom);
  return card;
 }
+function matchesHistoryFilter(order,filter){
+ return filter==="all"||(filter==="finalized"?order.status==="finalizado":filter==="canceled"?order.status==="cancelado":!isClosedOrder(order));
+}
 function renderHistory(){
- const list=$("#orders-list"),visible=orderHistory.filter(o=>historyFilter==="all"||(historyFilter==="ended"?isClosedOrder(o):!isClosedOrder(o)));
+ const list=$("#orders-list"),visible=orderHistory.filter(o=>matchesHistoryFilter(o,historyFilter));
  list.replaceChildren();
  if(visible.length){visible.forEach(o=>list.append(orderHistoryCard(o)));return;}
  const empty=create("div","orders-empty");empty.innerHTML=icon("receipt");

@@ -110,3 +110,38 @@ dados administrativos ou códigos de Pix. Não é possível recuperar pedidos us
 o número exibido ao cliente. Não é necessário login, mas os pedidos não são sincronizados
 entre aparelhos; apagar o armazenamento do navegador elimina o histórico local
 (sem apagar os pedidos na loja). Nenhuma migração adicional é necessária para esta versão.
+
+
+## Entrega e pagamento confirmado (versão 2.3)
+
+Na cozinha, pedidos de entrega seguem o fluxo Novo → Confirmado → Em preparo →
+Pronto → Saiu para entrega → Entregue. É possível confirmar e marcar pronto
+diretamente como antes. A retirada pula a etapa de entrega. O painel tem filtro
+e contador de pedidos em entrega; o cliente acompanha o status em Meus pedidos.
+O pedido só entra nas vendas finalizadas depois da entrega ou retirada.
+A confirmação do Pix continua manual: confira o crédito bancário antes de
+confirmar. No cliente, depois da confirmação, o cronômetro, QR, Copia e Cola
+e instruções são substituídos pela mensagem “Pagamento confirmado pela loja”.
+
+Para uma instalação existente, aplique `supabase/entrega_upgrade.sql` no projeto
+Supabase antes de publicar esta versão. O script preserva todos os pedidos e
+não altera as tabelas de outros restaurantes.
+
+Na instalação atual da Big Lanches, a migração de entrega já foi aplicada e
+verificada; basta publicar os arquivos novos. Use o script apenas se estiver
+configurando outra instalação ou se precisar reproduzir a atualização.
+
+
+## Painel organizado por áreas (versão 2.4)
+
+- **Pedidos:** operação da cozinha. Preserva Em andamento, Novos, Preparando,
+  Prontos e Em entrega. Após sair para entrega, o botão Finalizar pedido conclui
+  a entrega quando efetivamente recebida (Pix exige confirmação manual prévia).
+- **Histórico:** abas Finalizados e Cancelados, com detalhes dos pedidos recentes
+  carregados pelo painel. Ao finalizar, o painel abre diretamente Finalizados.
+- **Vendidos:** faturamento de hoje e dos últimos sete dias, quantidade de pedidos
+  e lista financeira compacta das vendas recentes. Cancelados não entram nas vendas.
+- **Meus pedidos:** o cliente consulta Todos, Em andamento, Finalizados e Cancelados.
+
+Não há nova alteração de banco de dados nesta versão; a migração de entrega da
+versão 2.3 já foi aplicada à instalação atual da Big Lanches.
