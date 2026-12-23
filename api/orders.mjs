@@ -109,7 +109,7 @@ async function handle(req){
    // Pedidos ativos nunca são escondidos pelo filtro de data. Histórico limitado aos últimos 7 dias.
    const cutoff=new Date(Date.now()-7*86400000).toISOString();
    const [active,history,sales]=await Promise.all([
-    db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(novo,confirmado,preparando,pronto)&order=created_at.asc&limit=1000'),
+    db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(novo,confirmado,preparando,pronto,em_entrega)&order=created_at.asc&limit=1000'),
     db(TABLE+'?select='+PANEL_FIELDS+'&status=in.(finalizado,cancelado)&updated_at=gte.'+encodeURIComponent(cutoff)+'&order=updated_at.desc&limit=250'),
     db('rpc/big_lanches_sales_summary',{method:'POST',body:{}})
    ]);
@@ -124,12 +124,18 @@ async function handle(req){
    const {id,from,to}=await parse(req);idOrThrow(id);
    if(!STAGES.includes(from)||!NEXT[from].includes(to))return fail('Mudança de status inválida.',400);
    const now=new Date().toISOString();
-   // Um Pix não conferido não deve ser tratado automaticamente como venda paga.
-   if(to==='finalizado'){
-    const rows=await db(TABLE+'?id=eq.'+id+'&select=payment,pix_paid_at,status&limit=1');
-    if(rows?.[0]?.payment==='Pix'&&!rows[0].pix_paid_at)return fail('Confirme o recebimento do Pix no banco antes de finalizar.',409);
+   // O fluxo de entrega exige despacho antes de finalizar; retirada não pode ser despachada.
+   let modeFilter='';
+   if(to==='em_entrega'||to==='finalizado'){
+    const rows=await db(TABLE+'?id=eq.'+id+'&select=mode,payment,pix_paid_at,status&limit=1');
+    const current=rows?.[0];
+    if(!current||current.status!==from)return fail('Este pedido mudou em outro dispositivo. Atualize o painel.',409);
+    if(to==='em_entrega'&&current.mode!=='Entrega')return fail('Somente pedidos de entrega podem sair para entrega.',409);
+    if(to==='finalizado'&&current.mode==='Entrega'&&from!=='em_entrega')return fail('Marque o pedido como saiu para entrega antes de finalizar.',409);
+    if(to==='finalizado'&&current.payment==='Pix'&&!current.pix_paid_at)return fail('Confirme o recebimento do Pix no banco antes de finalizar.',409);
+    modeFilter='&mode=eq.'+current.mode;
    }
-   const order=await changedOrder(id,'&status=eq.'+from,{status:to,updated_at:now,...(to==='finalizado'?{finalized_at:now}:{})});
+   const order=await changedOrder(id,'&status=eq.'+from+modeFilter,{status:to,updated_at:now,...(to==='finalizado'?{finalized_at:now}:{})});
    return json({order});
   }
   if(op==='print-state'&&req.method==='POST'){

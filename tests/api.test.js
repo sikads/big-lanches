@@ -34,9 +34,15 @@ test('API: pedido, idempotência, painel protegido, status e impressão',async()
  a=await req('status',{id:order.id,from:'confirmado',to:'preparando'},admin);assert.equal(a.status,200);
  a=await req('status',{id:order.id,from:'preparando',to:'pronto'},admin);assert.equal(a.status,200);
  a=await req('status',{id:order.id,from:'pronto',to:'finalizado'},admin);assert.equal(a.status,409);
+ a=await req('status',{id:order.id,from:'pronto',to:'em_entrega'});assert.equal(a.status,401);
+ a=await req('status',{id:order.id,from:'pronto',to:'em_entrega'},admin);assert.equal(a.status,200);assert.equal((await a.json()).order.status,'em_entrega');
+ a=await req('track',{id:order.id});assert.equal((await a.json()).order.status,'em_entrega');
+ a=await req('history',{ids:[order.id]});assert.equal((await a.json()).orders[0].status,'em_entrega');
+ a=await req('list',undefined,admin);let deliveryList=await a.json();assert.equal(deliveryList.orders[0].status,'em_entrega');assert.equal(deliveryList.sales.today_count,0);
+ a=await req('status',{id:order.id,from:'em_entrega',to:'finalizado'},admin);assert.equal(a.status,409);
  a=await req('confirm-pix',{id:order.id},admin);assert.equal(a.status,200);assert.ok((await a.json()).order.pix_paid_at);
- a=await req('track',{id:order.id});assert.equal((await a.json()).order.pix.state,'confirmed');
- a=await req('status',{id:order.id,from:'pronto',to:'finalizado'},admin);assert.equal(a.status,200);
+ a=await req('track',{id:order.id});const paid=(await a.json()).order;assert.equal(paid.pix.state,'confirmed');assert.equal(paid.pix.code,undefined);assert.equal(paid.pix.qr,undefined);assert.equal(paid.pix_confirmed,true);
+ a=await req('status',{id:order.id,from:'em_entrega',to:'finalizado'},admin);assert.equal(a.status,200);
  const cashPayload={...payload,request_id:randomUUID(),payment:'Dinheiro',cash_given:5000};
  a=await req('submit',{...cashPayload,cash_given:100});assert.equal(a.status,400);
  a=await req('submit',cashPayload);assert.equal(a.status,201);const cashOrder=(await a.json()).order;assert.equal(cashOrder.pix,null);
@@ -52,6 +58,11 @@ test('API: pedido, idempotência, painel protegido, status e impressão',async()
  a=await req('history',{ids:[order.id,cashOrder.id]});assert.equal((await a.json()).orders.length,2);
  a=await req('history',{ids:[randomUUID()]});assert.deepEqual((await a.json()).orders,[]);
  for(const ids of [[],['1'],['x)&select=*'],Array(51).fill(order.id),order.id]){a=await req('history',{ids});assert.equal(a.status,400);}
+ // A retirada não tem etapa de despacho e finaliza diretamente.
+ a=await req('submit',{...payload,request_id:randomUUID(),mode:'Retirada',payment:'Dinheiro'});assert.equal(a.status,201);const pickup=(await a.json()).order;
+ for(const [from,to] of [['novo','confirmado'],['confirmado','pronto']]){a=await req('status',{id:pickup.id,from,to},admin);assert.equal(a.status,200);}
+ a=await req('status',{id:pickup.id,from:'pronto',to:'em_entrega'},admin);assert.equal(a.status,409);
+ a=await req('status',{id:pickup.id,from:'pronto',to:'finalizado'},admin);assert.equal(a.status,200);
  a=await req('logout',{},admin);assert.match(a.headers.get('set-cookie'),/Max-Age=0/);
  }finally{global.fetch=saved;}
 });

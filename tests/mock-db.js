@@ -12,7 +12,7 @@ function createMock(){
     return reply([{today_count:sold.length,today_total:sold.reduce((sum,o)=>sum+o.total,0),week_count:sold.length,week_total:sold.reduce((sum,o)=>sum+o.total,0)}]);
   }
   if(path==='rpc/big_lanches_claim_print'){
-   const o=orders.find(o=>o.print_state==='pending'&&['confirmado','preparando','pronto'].includes(o.status));
+   const o=orders.find(o=>o.print_state==='pending'&&['confirmado','preparando','pronto','em_entrega'].includes(o.status));
    if(!o)return reply([]);
    Object.assign(o,{print_state:'printing',print_token:randomUUID(),print_updated_at:new Date().toISOString()});return reply([o]);
   }

@@ -14,7 +14,7 @@ create table if not exists public.big_lanches_orders (
   subtotal int not null check (subtotal > 0),
   delivery_fee int generated always as (case when mode='Entrega' then 100 else 0 end) stored,
   total int generated always as (subtotal+case when mode='Entrega' then 100 else 0 end) stored,
-  status text not null default 'novo' check (status in ('novo','confirmado','preparando','pronto','finalizado','cancelado')),
+  status text not null default 'novo' check (status in ('novo','confirmado','preparando','pronto','em_entrega','finalizado','cancelado') and (status <> 'em_entrega' or mode = 'Entrega')),
   print_state text not null default 'pending' check (print_state in ('pending','printing','printed','error')),
   print_token uuid,
   print_updated_at timestamptz,
@@ -23,7 +23,7 @@ create table if not exists public.big_lanches_orders (
 );
 create index if not exists big_lanches_orders_created_idx on public.big_lanches_orders (created_at desc);
 create index if not exists big_lanches_orders_active_idx on public.big_lanches_orders (status, created_at);
-create index if not exists big_lanches_orders_print_idx on public.big_lanches_orders (created_at) where print_state = 'pending' and status in ('confirmado','preparando','pronto');
+create index if not exists big_lanches_orders_print_idx on public.big_lanches_orders (created_at) where print_state = 'pending' and status in ('confirmado','preparando','pronto','em_entrega');
 
 create table if not exists public.big_lanches_rate_limits (
   bucket text primary key,
@@ -62,7 +62,7 @@ create or replace function public.big_lanches_claim_print()
 returns setof public.big_lanches_orders language sql security invoker set search_path = '' as $$
   with candidate as (
     select id from public.big_lanches_orders
-    where print_state = 'pending' and status in ('confirmado','preparando','pronto')
+    where print_state = 'pending' and status in ('confirmado','preparando','pronto','em_entrega')
     order by created_at limit 1 for update skip locked
   )
   update public.big_lanches_orders o
@@ -103,3 +103,5 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.big_lanches_sales_summary() from public,anon,authenticated;
 grant execute on function public.big_lanches_sales_summary() to service_role;
+
+-- Para bancos existentes, aplique também supabase/entrega_upgrade.sql.

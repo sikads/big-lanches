@@ -186,7 +186,8 @@ checkout.elements.namedItem("name").maxLength=100;checkout.elements.namedItem("a
 checkout.addEventListener("change",()=>{const delivery=new FormData(checkout).get("mode")==="Entrega";$("#address-field").hidden=!delivery;checkout.elements.namedItem("address").required=delivery;updateCheckoutTotal();});
 // Pedidos são registrados no servidor ANTES de oferecer o contato pelo WhatsApp.
 $("#cash-given").addEventListener("input",updateCash);
-const stateLabels={novo:"Aguardando confirmação",confirmado:"Pedido confirmado",preparando:"Em preparo",pronto:"Pronto",finalizado:"Finalizado",cancelado:"Cancelado"};
+const stateLabels={novo:"Aguardando confirmação",confirmado:"Pedido confirmado",preparando:"Em preparo",pronto:"Pronto",em_entrega:"Saiu para entrega",finalizado:"Finalizado",cancelado:"Cancelado"};
+const customerStatus=order=>order.status==="finalizado"&&order.mode==="Entrega"?"Entregue":(stateLabels[order.status]||"Status indisponível");
 let receipt=null,trackingTimer=null,submitting=false;
 let pixDeadline=0,pixTimer=null,pixState=null;
 function stopPixTimer(){clearInterval(pixTimer);pixTimer=null;}
@@ -204,13 +205,13 @@ function tickPix(){
 }
 function renderPix(order){
  stopPixTimer();
- const section=$("#pix-section"),block=$("#pix-payment"),clock=$("#pix-timer"),message=$("#pix-message"),pix=order.pix;
+ const section=$("#pix-section"),block=$("#pix-payment"),clock=$("#pix-timer"),message=$("#pix-message"),heading=$("#pix-heading"),pix=order.pix;
  section.hidden=order.payment!=="Pix";
- block.hidden=true;clock.hidden=true;pixState=null;$("#pix-code").value="";$("#pix-qr").removeAttribute("src");
+ block.hidden=true;clock.hidden=true;heading.hidden=false;section.classList.remove("pix-paid");pixState=null;$("#pix-code").value="";$("#pix-qr").removeAttribute("src");$("#pix-copy-status").textContent="";
  if(section.hidden)return;
+ if(pix?.state==="confirmed"||order.pix_confirmed===true){pixState="confirmed";heading.hidden=true;section.classList.add("pix-paid");message.textContent="Pagamento confirmado pela loja";return;}
  if(!pix){message.textContent="Atualizando dados de pagamento...";return;}
  pixState=pix.state;
- if(pix.state==="confirmed"){message.textContent="Pagamento confirmado pela loja.";return;}
  if(pix.state==="closed"){message.textContent="Pedido encerrado. Consulte a loja antes de realizar qualquer pagamento.";return;}
  if(pix.state==="unavailable"){message.textContent="QR Code indisponível para este pedido. Fale com a loja para combinar o Pix.";return;}
  if(pix.state==="expired"){clock.hidden=false;expirePix();return;}
@@ -275,13 +276,13 @@ function orderHistoryCard(order){
  const card=create("article","history-card"),top=create("div","history-card-top"),ident=create("div");
  const date=create("time","",formatOrderDate(order.created_at));if(Number.isFinite(Date.parse(order.created_at)))date.dateTime=order.created_at;
  ident.append(create("h3","","Pedido #"+String(order.number).padStart(4,"0")),date);
- const status=create("span","history-status",historyUnavailable.has(order.id)?"Não localizado":(stateLabels[order.status]||"Status indisponível"));
+ const status=create("span","history-status",historyUnavailable.has(order.id)?"Não localizado":customerStatus(order));
  status.dataset.state=historyUnavailable.has(order.id)?"unknown":order.status;top.append(ident,status);card.append(top);
  if(order.items.length){
   const short=order.items.slice(0,4),more=order.items.length-short.length;
   card.append(create("p","history-items",itemText(short)+(more?" · +"+more+" "+(more===1?"item":"itens"):"")));
  }
- const paymentLabel=order.payment==="Pix"?(order.pix_confirmed?"Pix confirmado":"Pix aguardando conferência"):order.payment;
+ const paymentLabel=order.payment==="Pix"?(order.pix_confirmed?"Pagamento confirmado pela loja":"Pix aguardando conferência"):order.payment;
  card.append(create("p","history-payment",[order.mode,paymentLabel].filter(Boolean).join(" · ")));
  const bottom=create("div","history-card-bottom"),total=order.total??order.subtotal,detail=create("button","history-detail","Ver detalhes");
  detail.type="button";detail.setAttribute("aria-label","Ver detalhes do pedido "+order.number);detail.innerHTML+=" "+icon("chevron");
@@ -345,12 +346,12 @@ function updateReceipt(order){
  receipt=order;
  renderPix(order);
  $("#receipt-number").textContent="Pedido #"+String(order.number).padStart(4,"0");
- $("#receipt-status").textContent=stateLabels[order.status]||"Aguardando confirmação";
+ $("#receipt-status").textContent=customerStatus(order);
  $("#receipt-subtotal").textContent=money(order.subtotal);
  $("#receipt-fee-row").hidden=!(order.delivery_fee>0);
  $("#receipt-fee").textContent=money(order.delivery_fee||0);
  $("#receipt-total").textContent=money(order.total??order.subtotal);
- $("#receipt-message").textContent=order.status==="cancelado"?"O pedido foi cancelado pela loja. Fale com a Big Lanches se precisar de ajuda.":order.status==="finalizado"?"Seu pedido foi finalizado. Obrigado pela preferência!":order.status==="novo"?"A cozinha ainda precisa confirmar o pedido. Você pode acompanhar o andamento nesta página.":"O status é atualizado pela cozinha. O pagamento será combinado com a loja.";
+ $("#receipt-message").textContent=order.status==="cancelado"?"O pedido foi cancelado pela loja. Fale com a Big Lanches se precisar de ajuda.":order.status==="finalizado"?(order.mode==="Entrega"?"Seu pedido foi entregue. Obrigado pela preferência!":"Seu pedido foi finalizado. Obrigado pela preferência!"):order.status==="em_entrega"?"Seu pedido está a caminho do endereço informado.":order.status==="pronto"?(order.mode==="Entrega"?"Seu pedido está pronto e aguarda a saída para entrega.":"Seu pedido está pronto para retirada."):order.status==="novo"?"A cozinha ainda precisa confirmar o pedido. Você pode acompanhar o andamento nesta página.":"O status é atualizado pela cozinha.";
  $("#receipt-whatsapp").href="https://wa.me/"+SHOP.whatsapp+"?text="+encodeURIComponent("Olá, Big Lanches! Já registrei o pedido #"+String(order.number).padStart(4,"0")+" pelo site. Gostaria de confirmar os detalhes.");
  const itemList=$("#receipt-items");itemList.replaceChildren();
  const items=Array.isArray(order.items)?order.items:[];

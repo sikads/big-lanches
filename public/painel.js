@@ -3,10 +3,10 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
 const icon=n=>'<svg aria-hidden="true"><use href="#i-'+n+'"/></svg>';
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
-const labels={novo:'Novo',confirmado:'Confirmado',preparando:'Em preparo',pronto:'Pronto',finalizado:'Finalizado',cancelado:'Cancelado'};
+const labels={novo:'Novo',confirmado:'Confirmado',preparando:'Em preparo',pronto:'Pronto',em_entrega:'Saiu para entrega',finalizado:'Finalizado',cancelado:'Cancelado'};
 const printLabels={pending:'Aguardando impressão',printing:'Reservada pelo agente; confira a impressora',printed:'Marcada como impressa',error:'Falha na impressão — verificar'};
-const transitions={novo:['confirmado','cancelado'],confirmado:['preparando','pronto','cancelado'],preparando:['pronto','cancelado'],pronto:['finalizado','cancelado'],finalizado:[],cancelado:[]};
-const buttons={confirmado:'Confirmar pedido',preparando:'Iniciar preparo',pronto:'Marcar pronto',finalizado:'Finalizar',cancelado:'Cancelar'};
+const transitions={novo:['confirmado','cancelado'],confirmado:['preparando','pronto','cancelado'],preparando:['pronto','cancelado'],pronto:['em_entrega','finalizado','cancelado'],em_entrega:['finalizado','cancelado'],finalizado:[],cancelado:[]};
+const buttons={confirmado:'Confirmar pedido',preparando:'Iniciar preparo',pronto:'Marcar pronto',em_entrega:'Saiu para entrega',finalizado:'Finalizar',cancelado:'Cancelar'};
 let orders=[],filter='active',seen=null,timer=null,polling=false,signedIn=false,audioCtx=null,mutating=false,currentPrint=null;
 const number=o=>'#'+String(o.number).padStart(4,'0');
 const date=o=>new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(o.created_at));
@@ -76,6 +76,7 @@ function render(){
  $('#metric-new').textContent=active.filter(o=>o.status==='novo').length;
  $('#metric-prep').textContent=active.filter(o=>['confirmado','preparando'].includes(o.status)).length;
  $('#metric-ready').textContent=active.filter(o=>o.status==='pronto').length;
+ $('#metric-delivery').textContent=active.filter(o=>o.status==='em_entrega').length;
  $('#metric-total').textContent=money(active.reduce((s,o)=>s+(o.total??o.subtotal),0));
  const q=$('#search').value.trim().toLowerCase();
  const results=orders.filter(o=>(filter==='active'?!['finalizado','cancelado'].includes(o.status):filter==='history'?['finalizado','cancelado'].includes(o.status):filter==='preparando'?['confirmado','preparando'].includes(o.status):o.status===filter)&&(!q||(number(o)+' '+o.customer_name+' '+o.phone).toLowerCase().includes(q)));
@@ -84,12 +85,12 @@ function render(){
  for(const o of results){
   const card=el('article','order-card');card.dataset.status=o.status;
   const top=el('div','order-top'),left=el('div'),time=el('time','',date(o));time.dateTime=o.created_at;
-  left.append(el('h2','',number(o)),time);top.append(left,el('span','status '+o.status,labels[o.status]||o.status));
+  left.append(el('h2','',number(o)),time);top.append(left,el('span','status '+o.status,o.status==='finalizado'&&o.mode==='Entrega'?'Entregue':(labels[o.status]||o.status)));
   const body=el('div','order-body'),customer=el('div','customer');
   customer.append(el('h3','',o.customer_name),el('p','',o.mode+(o.address?' · '+o.address:'')),el('p','','Pagamento: '+o.payment));
   if(o.payment==='Dinheiro')customer.append(el('p','cash-status',o.cash_given!=null?'Troco para '+money(o.cash_given)+' · Devolver '+money(o.cash_given-(o.total??o.subtotal)):'Sem troco solicitado'));
   if(o.payment==='Pix'){
-   customer.append(el('p',o.pix_paid_at?'pix-confirmed':'pix-pending',o.pix_paid_at?'Pix conferido e confirmado':'Pix aguardando conferência'));
+   customer.append(el('p',o.pix_paid_at?'pix-confirmed':'pix-pending',o.pix_paid_at?'Pagamento confirmado pela loja':'Pix aguardando conferência'));
    if(o.pix_txid)customer.append(el('p','pix-reference','Ref. Pix: '+o.pix_txid));
   }
   const contact=el('a','','WhatsApp do cliente · '+o.phone);contact.href='https://wa.me/55'+o.phone;contact.target='_blank';contact.rel='noopener noreferrer';customer.append(contact);
@@ -99,7 +100,12 @@ function render(){
   const total=el('div','subtotal');total.append(el('span','','Total do pedido'),el('strong','',money(o.total??o.subtotal)));if(o.delivery_fee>0)body.append(el('p','print-status','Itens: '+money(o.subtotal)+' · Entrega: '+money(o.delivery_fee)));body.append(total,el('p','print-status',printLabels[o.print_state]||'Impressão'));
   const actions=el('div','order-actions');
   if(o.payment==='Pix'&&!o.pix_paid_at&&o.status!=='cancelado')actions.append(action('Confirmar Pix recebido',()=>{if(window.confirm('Confirme somente após verificar o crédito de '+money(o.total??o.subtotal)+' na conta bancária. Já recebeu?'))mutate('confirm-pix',{id:o.id});},'pix-confirm-button'));
-  for(const next of transitions[o.status]||[])actions.append(action(buttons[next],()=>setStatus(o,next),next==='cancelado'?'cancel':'primary'));
+  for(const next of transitions[o.status]||[]){
+   if(next==='em_entrega'&&o.mode!=='Entrega')continue;
+   if(next==='finalizado'&&o.status==='pronto'&&o.mode==='Entrega')continue;
+   const label=next==='finalizado'&&o.mode==='Entrega'?'Marcar entregue':buttons[next];
+   actions.append(action(label,()=>setStatus(o,next),next==='cancelado'?'cancel':'primary'));
+  }
   actions.append(action('Imprimir comanda',()=>printTicket(o),'','print'));
   if(!['cancelado','finalizado'].includes(o.status)){
    if(o.print_state!=='printed')actions.append(action('Marcar impressa',()=>printState(o,'printed')));
