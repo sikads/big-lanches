@@ -145,3 +145,11 @@ configurando outra instalação ou se precisar reproduzir a atualização.
 
 Não há nova alteração de banco de dados nesta versão; a migração de entrega da
 versão 2.3 já foi aplicada à instalação atual da Big Lanches.
+
+
+## Acesso a Meus pedidos no celular (2.4.1)
+
+O histórico tem um botão de largura completa no cabeçalho fixo em telas de até
+760 px, com o texto “Meus pedidos” e ícone de comanda. A opção também aparece no
+menu mobile e continua acessível no rodapé. A sacola permanece independente.
+Sem alterações no banco de dados.

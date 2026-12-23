@@ -323,6 +323,7 @@ async function refreshHistory(){
  finally{historyLoading=false;$("#refresh-orders").disabled=false;}
 }
 function openHistory(){
+ if(!$("#mobile-nav").hidden)closeMenu();
  if($("#receipt-dialog").open)$("#receipt-dialog").close();
  syncHistory();historyFilter="all";historyUnavailable.clear();
  $$("[data-orders-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.ordersFilter==="all")));

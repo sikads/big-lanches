@@ -56,7 +56,7 @@ dialog{color:var(--ink);background:var(--cream);padding:0;border:0;max-width:100
 .orders-empty{text-align:center;padding:36px 10px;color:var(--brown)}.orders-empty>svg{width:34px;height:34px;color:var(--red);margin-bottom:12px}.orders-empty h3{font-size:1.85rem;color:var(--ink);margin-bottom:10px}.orders-empty p{font-size:.88rem}.orders-empty .button{margin-top:18px}
 .orders-footer{padding:12px 24px 18px;border-top:1px solid var(--line);background:var(--paper)}.orders-footer p{font-size:.74rem;color:var(--brown);margin-bottom:10px}.orders-footer .button{width:100%;min-height:44px}
 .receipt-items{text-align:left;width:100%;padding:10px 0 12px;border-top:1px solid var(--line);font-size:.86rem}.receipt-items p{margin:0;overflow-wrap:anywhere}
-@media(max-width:1100px){.header-inner{gap:12px}.desktop-nav{gap:17px}.orders-trigger{font-size:.8rem}.orders-prefix{display:none}}
+@media(max-width:1100px){.header-inner{gap:12px}.desktop-nav{gap:17px}.orders-trigger{font-size:.8rem}}
 @media(max-width:760px){.header-inner{gap:6px}.orders-trigger{gap:4px;font-size:.77rem;padding:7px 4px}.orders-trigger svg{width:18px;height:18px}.orders-trigger>span{text-transform:capitalize}.orders-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}.orders-body{padding:12px 14px}.orders-footer{padding:12px 14px max(14px,env(safe-area-inset-bottom))}.orders-filters button{padding:8px 9px;font-size:.78rem}.history-card{padding:13px 12px}.history-card h3{font-size:1.7rem}}
 @media(max-width:365px){.header-actions{gap:4px}.orders-trigger{padding:6px 3px}.orders-trigger svg{width:16px;height:16px}.header .cart-trigger{padding:7px 8px;gap:5px}.header .mobile-toggle{padding:8px}.orders-filters button{padding:8px 6px}}
 
@@ -65,3 +65,18 @@ dialog{color:var(--ink);background:var(--cream);padding:0;border:0;max-width:100
 /* Quatro filtros no histórico: deslizam em telas estreitas sem expandir a página. */
 .orders-filters{overflow-x:auto;scrollbar-width:thin;flex-wrap:nowrap}
 .orders-filters button{flex:0 0 auto;white-space:nowrap}
+
+
+/* Acesso do cliente sempre legível no celular, separado da sacola. */
+.mobile-orders-access{display:none}
+.mobile-menu-orders{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:15px 0;font-weight:700;min-height:44px;color:var(--red)}
+@media(max-width:760px){
+ html{scroll-padding-top:120px}
+ .header .orders-trigger{display:none}
+ .mobile-orders-access{display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:10px 20px;border:0;border-top:1px solid var(--line);border-radius:0;background:#efe2ce;color:var(--red);font-size:.9rem;font-weight:700;text-align:left;transition:background .2s}
+ .mobile-orders-access:hover,.mobile-orders-access:active{background:#e8d4b8}
+ .mobile-orders-access>svg:first-child{width:20px;height:20px}
+ .mobile-orders-arrow{margin-left:auto;width:18px;height:18px}
+ .mobile-nav{max-height:calc(100dvh - 114px);overflow-y:auto;overscroll-behavior:contain}
+ .mobile-orders-access:focus-visible{outline-offset:-4px}
+}

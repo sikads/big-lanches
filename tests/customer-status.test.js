@@ -63,3 +63,11 @@ test('Histórico do cliente separa finalizados, cancelados e ativos',()=>{
  const orders=['novo','preparando','em_entrega','finalizado','cancelado'].map(status=>({status}));
  for(const [filter,expected] of [['all',5],['active',3],['finalized',1],['canceled',1]])assert.equal(orders.filter(o=>ctx.matchesHistoryFilter(o,filter)).length,expected);
 });
+
+test('Meus pedidos tem acesso mobile independente e nome completo',()=>{
+ const css=readFileSync(require.resolve('../public/style.css'),'utf8');
+ assert.match(html,/<button[^>]*class="mobile-orders-access"[^>]*data-open-orders[^>]*aria-controls="orders-dialog"[^>]*>.*?<span>Meus pedidos<\/span>/s);
+ assert.match(html,/<button[^>]*class="mobile-menu-orders"[^>]*data-open-orders[^>]*>Meus pedidos<\/button>/s);
+ assert.match(css,/@media\(max-width:760px\)\{[^]*?\.mobile-orders-access\{display:flex/);
+ assert.match(source,/\$\$\("\[data-open-orders\]"\)\.forEach/);
+});

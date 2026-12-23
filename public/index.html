@@ -8,9 +8,9 @@
 <title>Big Lanches | Cardápio e pedidos</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/BarlowCondensed_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2.4.1">
 <script defer src="menu.js"></script>
-<script defer src="app.js"></script>
+<script defer src="app.js?v=2.4.1"></script>
 </head>
 <body>
 <a class="skip" href="#cardapio">Pular para o cardápio</a>
@@ -35,9 +35,10 @@
 <div class="header-inner">
 <a class="wordmark" href="#inicio" aria-label="Big Lanches, início"><span>BIG<span class="dot">.</span></span><small>LANCHES</small></a>
 <nav class="desktop-nav" aria-label="Navegação principal"><a href="#inicio">Início</a><a href="#cardapio">Cardápio</a><a href="#monte">Monte seu lanche</a><a href="#contato">Contato</a></nav>
-<div class="header-actions"><button class="orders-trigger" type="button" data-open-orders aria-label="Meus pedidos"><svg aria-hidden="true"><use href="#i-receipt"/></svg><span><span class="orders-prefix">Meus </span>pedidos</span></button><button class="cart-trigger" type="button" data-open-cart><svg><use href="#i-bag"/></svg><span class="cart-label">Meu pedido</span><span class="cart-count" data-cart-count>0</span></button><button type="button" class="mobile-toggle icon-button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav"><svg><use href="#i-menu"/></svg></button></div>
+<div class="header-actions"><button class="orders-trigger" type="button" data-open-orders aria-label="Meus pedidos" aria-haspopup="dialog" aria-controls="orders-dialog"><svg aria-hidden="true"><use href="#i-receipt"/></svg><span><span class="orders-prefix">Meus </span>pedidos</span></button><button class="cart-trigger" type="button" data-open-cart><svg><use href="#i-bag"/></svg><span class="cart-label">Meu pedido</span><span class="cart-count" data-cart-count>0</span></button><button type="button" class="mobile-toggle icon-button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav"><svg><use href="#i-menu"/></svg></button></div>
 </div>
-<nav id="mobile-nav" class="mobile-nav" aria-label="Menu mobile" hidden><a href="#inicio">Início</a><a href="#cardapio">Cardápio</a><a href="#monte">Monte seu lanche</a><a href="#contato">Contato</a></nav>
+<button type="button" class="mobile-orders-access" data-open-orders aria-haspopup="dialog" aria-controls="orders-dialog"><svg aria-hidden="true"><use href="#i-receipt"/></svg><span>Meus pedidos</span><svg class="mobile-orders-arrow" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<nav id="mobile-nav" class="mobile-nav" aria-label="Menu mobile" hidden><a href="#inicio">Início</a><a href="#cardapio">Cardápio</a><a href="#monte">Monte seu lanche</a><button type="button" class="mobile-menu-orders" data-open-orders aria-haspopup="dialog" aria-controls="orders-dialog">Meus pedidos</button><a href="#contato">Contato</a></nav>
 </header>
 <main id="inicio">
 <section class="hero" aria-labelledby="hero-title">
